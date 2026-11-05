@@ -1,0 +1,1272 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="description" content="Vault Studio: script, edit and export WonderVault videos.">
+<style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0}img{max-width:100%}[hidden]{display:none!important}</style>
+</head>
+<body>
+<title>Vault Studio</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,700&family=JetBrains+Mono:wght@500&display=swap">
+<style>
+/* Layout: app shell — rail nav (desktop) / bottom tab bar (phone); each view is a panel grid. Brass-on-ink "vault" studio. */
+:root{
+  --bg:#eceff7; --panel:#ffffff; --panel2:#f4f5fb; --line:#d8dcec; --fg:#141833; --muted:#5a6086;
+  --accent:#a6721a; --accent-ink:#1b1406; --brass:#e9b44c; --sel:#4757d6; --sel-soft:#e4e7fb;
+  --ok:#1f9d61; --warn:#b86e00; --bad:#c93a3a; --shadow:0 10px 30px -18px rgba(20,24,51,.35);
+  --display:"Bricolage Grotesque",ui-sans-serif,system-ui,sans-serif;
+  --body:"DM Sans",ui-sans-serif,system-ui,sans-serif;
+  --mono:"JetBrains Mono",ui-monospace,Menlo,monospace;
+  --r:12px; --ease:cubic-bezier(.2,.8,.2,1);
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0c0f1d; --panel:#141a2e; --panel2:#1a2140; --line:#283152; --fg:#e7eaf7; --muted:#9097b9;
+  --accent:#e9b44c; --accent-ink:#1b1406; --brass:#e9b44c; --sel:#8a97ff; --sel-soft:#232c55;
+  --ok:#4fd496; --warn:#f0b55a; --bad:#ff7a7a; --shadow:0 14px 40px -20px rgba(0,0,0,.8); color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0c0f1d; --panel:#141a2e; --panel2:#1a2140; --line:#283152; --fg:#e7eaf7; --muted:#9097b9;
+  --accent:#e9b44c; --accent-ink:#1b1406; --brass:#e9b44c; --sel:#8a97ff; --sel-soft:#232c55;
+  --ok:#4fd496; --warn:#f0b55a; --bad:#ff7a7a; --shadow:0 14px 40px -20px rgba(0,0,0,.8); color-scheme:dark}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{background:var(--bg);color:var(--fg);font:15px/1.5 var(--body);-webkit-font-smoothing:antialiased}
+button,input,select,textarea{font:inherit;color:inherit}
+h1,h2,h3{font-family:var(--display);margin:0;text-wrap:balance;letter-spacing:-.01em}
+h2{font-size:22px;font-weight:800}
+h3{font-size:16px;font-weight:600}
+p{margin:0}
+a{color:var(--sel)}
+.muted{color:var(--muted)}
+.mono{font-family:var(--mono);font-size:12px}
+.label{font:500 11px/1 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+
+/* shell */
+.app{display:grid;grid-template-columns:76px 1fr;min-height:100%}
+.rail{position:sticky;top:0;height:100vh;display:flex;flex-direction:column;align-items:center;gap:6px;padding:14px 0;padding-left:env(safe-area-inset-left,0px);background:var(--panel);border-right:1px solid var(--line)}
+.logo{width:42px;height:42px;border-radius:12px;display:grid;place-items:center;background:radial-gradient(circle at 30% 30%,#ffe3a1,var(--brass) 55%,#9b6a17);color:var(--accent-ink);font:800 18px var(--display);margin-bottom:10px;box-shadow:0 6px 18px -6px rgba(233,180,76,.6)}
+.logo svg{width:24px;height:24px}
+.nav{display:flex;flex-direction:column;gap:4px;position:relative}
+.nav button{width:60px;border:0;background:none;border-radius:12px;padding:8px 0 6px;display:flex;flex-direction:column;align-items:center;gap:3px;color:var(--muted);cursor:pointer;font-size:10.5px;font-weight:500;transition:color .2s,background .2s}
+.nav button svg{width:21px;height:21px;transition:transform .25s var(--ease)}
+.nav button:hover{color:var(--fg);background:var(--panel2)}
+.nav button:hover svg{transform:translateY(-1px)}
+.nav button[aria-current="page"]{color:var(--fg);background:var(--sel-soft)}
+.nav button[aria-current="page"] svg{color:var(--sel)}
+.main{min-width:0;display:flex;flex-direction:column}
+.topbar{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:12px;padding-block:10px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));background:color-mix(in srgb,var(--bg) 86%,transparent);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+.topbar .pname{font:800 18px var(--display);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.topbar .spacer{flex:1}
+.save{font:500 11px var(--mono);color:var(--muted);display:flex;align-items:center;gap:6px;white-space:nowrap}
+.save i{width:7px;height:7px;border-radius:50%;background:var(--ok);display:inline-block}
+.save.busy i{background:var(--warn);animation:pulse 1s infinite}
+.save.err i{background:var(--bad)}
+@keyframes pulse{50%{opacity:.3}}
+.views{flex:1;min-width:0;padding-block:18px 32px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.view{animation:viewIn .32s var(--ease) both;max-width:1280px;margin:0 auto}
+@keyframes viewIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+
+/* bits */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;border:1px solid var(--line);background:var(--panel);border-radius:10px;padding:8px 13px;cursor:pointer;font-weight:500;font-size:14px;white-space:nowrap;transition:transform .12s var(--ease),background .2s,border-color .2s,box-shadow .2s}
+.btn:hover{border-color:color-mix(in srgb,var(--sel) 45%,var(--line))}
+.btn:active{transform:scale(.97)}
+.btn svg{width:16px;height:16px;flex:none}
+.btn.primary{background:linear-gradient(180deg,#f2c766,var(--brass));border-color:transparent;color:var(--accent-ink);font-weight:700;box-shadow:0 6px 16px -8px rgba(233,180,76,.8)}
+.btn.primary:hover{box-shadow:0 8px 22px -8px rgba(233,180,76,.95)}
+.btn.ghost{background:transparent}
+.btn.sm{padding:5px 9px;font-size:13px;border-radius:8px}
+.btn.danger{color:var(--bad)}
+.btn[disabled]{opacity:.45;cursor:not-allowed;transform:none}
+.btn.ai{border-color:color-mix(in srgb,var(--sel) 40%,var(--line));background:var(--sel-soft)}
+.btn.ai svg{color:var(--sel)}
+.cost{font:500 10px var(--mono);padding:2px 5px;border-radius:5px;background:var(--panel2);color:var(--muted);border:1px solid var(--line)}
+:focus-visible{outline:2px solid var(--sel);outline-offset:2px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:16px;min-width:0}
+.stack{display:flex;flex-direction:column;gap:12px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.grow{flex:1;min-width:0}
+.field{display:flex;flex-direction:column;gap:5px;min-width:0}
+.field>span{font-size:12.5px;font-weight:500;color:var(--muted)}
+input[type=text],input[type=url],input[type=number],input[type=datetime-local],select,textarea{width:100%;background:var(--panel2);border:1px solid var(--line);border-radius:9px;padding:8px 10px;outline:none;transition:border-color .2s,box-shadow .2s}
+input:focus,select:focus,textarea:focus{border-color:var(--sel);box-shadow:0 0 0 3px color-mix(in srgb,var(--sel) 20%,transparent)}
+textarea{resize:vertical;line-height:1.55}
+input[type=range]{width:100%;accent-color:var(--brass)}
+input[type=checkbox]{accent-color:var(--brass);width:16px;height:16px}
+.chip{display:inline-flex;align-items:center;gap:5px;font:500 11px/1 var(--mono);letter-spacing:.04em;text-transform:uppercase;padding:5px 8px;border-radius:999px;border:1px solid var(--line);background:var(--panel2);color:var(--muted);white-space:nowrap}
+.chip.short{color:var(--sel);border-color:color-mix(in srgb,var(--sel) 35%,var(--line))}
+.chip.long{color:var(--accent);border-color:color-mix(in srgb,var(--accent) 35%,var(--line))}
+.chip.st-ready,.chip.st-published{color:var(--ok)}
+.chip.st-scheduled{color:var(--sel)}
+.chip.cloud{color:var(--warn)}
+.empty{border:1.5px dashed var(--line);border-radius:var(--r);padding:28px 18px;text-align:center;color:var(--muted);display:flex;flex-direction:column;align-items:center;gap:10px}
+.note{font-size:13.5px;color:var(--muted);background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.note.warn{border-color:color-mix(in srgb,var(--warn) 45%,var(--line))}
+.note.ok{border-color:color-mix(in srgb,var(--ok) 45%,var(--line))}
+.note b{color:var(--fg)}
+.seg{display:inline-flex;background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:3px;gap:2px}
+.seg button{border:0;background:none;padding:5px 10px;border-radius:7px;cursor:pointer;font-size:13px;color:var(--muted);transition:background .2s,color .2s}
+.seg button[aria-pressed="true"]{background:var(--panel);color:var(--fg);box-shadow:0 1px 3px rgba(0,0,0,.15)}
+.shimmer{position:relative;overflow:hidden}
+.shimmer::after{content:"";position:absolute;inset:0;background:linear-gradient(100deg,transparent 30%,color-mix(in srgb,var(--sel) 18%,transparent) 50%,transparent 70%);animation:sh 1.2s linear infinite;transform:translateX(-100%)}
+@keyframes sh{to{transform:translateX(100%)}}
+
+/* projects */
+.hero{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-end;justify-content:space-between;margin-bottom:18px}
+.hero h1{font-size:clamp(26px,4vw,36px);font-weight:800}
+.hero h1 em{font-style:normal;color:var(--accent)}
+.pgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
+.pcard{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:10px;cursor:pointer;text-align:left;transition:transform .2s var(--ease),box-shadow .2s,border-color .2s;min-width:0}
+.pcard:hover{transform:translateY(-3px);box-shadow:var(--shadow);border-color:color-mix(in srgb,var(--sel) 35%,var(--line))}
+.pcard h3{font-size:17px;line-height:1.25}
+.pcard .meta{display:flex;gap:6px;flex-wrap:wrap}
+.pcard .foot{display:flex;justify-content:space-between;align-items:center;font-size:12.5px;color:var(--muted);margin-top:auto}
+.ideas{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px}
+.idea{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:8px}
+.idea p{font-size:13.5px}
+.sec-h{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:26px 0 12px;flex-wrap:wrap}
+
+/* script */
+.sgrid{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:14px;align-items:start}
+.script-ta{min-height:340px;font-size:16px}
+.meter{height:6px;border-radius:6px;background:var(--panel2);border:1px solid var(--line);overflow:hidden}
+.meter i{display:block;height:100%;background:linear-gradient(90deg,var(--sel),var(--brass));width:0;transition:width .4s var(--ease)}
+.meter.over i{background:var(--bad)}
+.aibar{display:flex;gap:6px;flex-wrap:wrap}
+.out{display:flex;flex-direction:column;gap:8px}
+.out .item{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:14px;display:flex;gap:10px;align-items:flex-start;animation:viewIn .3s var(--ease) both}
+.out .item .grow{min-width:0}
+.risk{font:500 10px var(--mono);text-transform:uppercase;padding:3px 6px;border-radius:5px;flex:none}
+.risk.high{background:color-mix(in srgb,var(--bad) 18%,transparent);color:var(--bad)}
+.risk.medium{background:color-mix(in srgb,var(--warn) 18%,transparent);color:var(--warn)}
+.risk.low{background:color-mix(in srgb,var(--ok) 18%,transparent);color:var(--ok)}
+
+/* editor */
+.egrid{display:grid;grid-template-columns:minmax(220px,280px) minmax(0,1fr) minmax(250px,300px);gap:12px;align-items:start}
+.stage{display:flex;flex-direction:column;gap:10px;align-items:center;min-width:0}
+.screen{position:relative;background:#05060c;border-radius:14px;overflow:hidden;box-shadow:var(--shadow);max-width:100%}
+.screen canvas{display:block;width:100%;height:100%}
+.screen.short{aspect-ratio:9/16;height:min(62vh,640px)}
+.screen.long{aspect-ratio:16/9;width:100%}
+.transport{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:center}
+.playbtn{width:46px;height:46px;border-radius:50%;border:0;cursor:pointer;display:grid;place-items:center;background:linear-gradient(180deg,#f2c766,var(--brass));color:var(--accent-ink);box-shadow:0 6px 18px -6px rgba(233,180,76,.8);transition:transform .15s var(--ease)}
+.playbtn:active{transform:scale(.92)}
+.playbtn svg{width:20px;height:20px}
+.tc{font:500 13px var(--mono);font-variant-numeric:tabular-nums;color:var(--muted);min-width:110px;text-align:center}
+.bin{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.mitem{position:relative;border-radius:10px;overflow:hidden;background:var(--panel2);border:1px solid var(--line);aspect-ratio:1;display:flex;align-items:center;justify-content:center;cursor:pointer;transition:transform .15s var(--ease),border-color .2s}
+.mitem:hover{transform:translateY(-2px);border-color:var(--sel)}
+.mitem img,.mitem video{width:100%;height:100%;object-fit:cover;pointer-events:none}
+.mitem .cap{position:absolute;inset:auto 0 0 0;padding:14px 6px 5px;font-size:11px;line-height:1.2;background:linear-gradient(transparent,rgba(0,0,0,.75));color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mitem .tag{position:absolute;top:5px;left:5px}
+.mitem .ico{display:flex;flex-direction:column;align-items:center;gap:6px;color:var(--muted);font-size:12px;padding:8px;text-align:center}
+.mitem .ico svg{width:26px;height:26px}
+.drop{border:1.5px dashed var(--line);border-radius:12px;padding:14px;text-align:center;color:var(--muted);font-size:13px;transition:border-color .2s,background .2s;cursor:pointer}
+.drop.over{border-color:var(--brass);background:color-mix(in srgb,var(--brass) 10%,transparent)}
+.timeline{grid-column:1/-1;background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:10px 12px 12px;min-width:0}
+.tl-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+.tl-scroll{overflow-x:auto;overflow-y:hidden;position:relative;padding-bottom:4px;-webkit-overflow-scrolling:touch}
+.tl-inner{position:relative;min-width:100%}
+.ruler{height:20px;position:relative;cursor:pointer;border-bottom:1px solid var(--line);margin-bottom:6px}
+.ruler span{position:absolute;top:2px;font:500 10px var(--mono);color:var(--muted);transform:translateX(-50%)}
+.ruler span::after{content:"";position:absolute;left:50%;top:14px;width:1px;height:5px;background:var(--line)}
+.lane{display:flex;gap:4px;min-height:62px;align-items:stretch}
+.lane+.lane{margin-top:6px}
+.clip{position:relative;flex:none;border-radius:9px;border:1.5px solid var(--line);background:var(--panel2);overflow:hidden;cursor:grab;display:flex;flex-direction:column;justify-content:flex-end;padding:5px 6px;font-size:11.5px;line-height:1.2;transition:border-color .2s,box-shadow .2s,transform .15s var(--ease)}
+.clip:hover{transform:translateY(-1px)}
+.clip.sel{border-color:var(--brass);box-shadow:0 0 0 3px color-mix(in srgb,var(--brass) 25%,transparent)}
+.clip .bgm{position:absolute;inset:0;background-size:cover;background-position:center;opacity:.55}
+.clip .bgm video{width:100%;height:100%;object-fit:cover}
+.clip b,.clip small{position:relative;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:0 1px 2px rgba(0,0,0,.4)}
+.clip small{font:500 10px var(--mono);opacity:.85}
+.clip.ghost{opacity:.4}
+.alane{height:26px;border-radius:7px;font:500 11px var(--mono);display:flex;align-items:center;padding:0 8px;color:var(--muted);border:1px dashed var(--line);white-space:nowrap;overflow:hidden}
+.alane.on{border-style:solid;color:var(--fg)}
+.alane.voice.on{background:color-mix(in srgb,var(--sel) 18%,transparent);border-color:color-mix(in srgb,var(--sel) 45%,var(--line))}
+.alane.music.on{background:color-mix(in srgb,var(--brass) 16%,transparent);border-color:color-mix(in srgb,var(--brass) 45%,var(--line))}
+.alane.cap.on{background:color-mix(in srgb,var(--ok) 14%,transparent);border-color:color-mix(in srgb,var(--ok) 40%,var(--line))}
+.playhead{position:absolute;top:0;bottom:0;width:2px;background:var(--brass);box-shadow:0 0 10px var(--brass);pointer-events:none;z-index:3;will-change:transform}
+.playhead::before{content:"";position:absolute;top:-2px;left:-5px;border:6px solid transparent;border-top:8px solid var(--brass)}
+.insp .grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+
+/* media */
+.mgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px;align-items:start}
+.libs{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.lib{display:flex;flex-direction:column;gap:2px;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--panel2);text-decoration:none;color:var(--fg);transition:transform .15s var(--ease),border-color .2s}
+.lib:hover{transform:translateY(-2px);border-color:var(--brass)}
+.lib b{font-size:13.5px}
+.lib small{font-size:11.5px;color:var(--muted)}
+.result{display:flex;gap:10px;align-items:center;padding:9px 10px;border:1px solid var(--line);border-radius:10px;background:var(--panel2);animation:viewIn .3s var(--ease) both}
+.result .grow{min-width:0}
+.result .grow b{display:block;font-size:13.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* publish */
+.pubgrid{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:14px;align-items:start}
+.tags{display:flex;flex-wrap:wrap;gap:6px;padding:6px;border:1px solid var(--line);border-radius:9px;background:var(--panel2);min-height:42px}
+.tags input{border:0!important;box-shadow:none!important;background:transparent!important;flex:1;min-width:120px;padding:4px!important}
+.tagx{display:inline-flex;align-items:center;gap:4px;padding:3px 4px 3px 9px;border-radius:999px;background:var(--panel);border:1px solid var(--line);font-size:13px}
+.tagx button{border:0;background:none;cursor:pointer;color:var(--muted);padding:0 4px;font-size:14px;line-height:1}
+.count{font:500 11px var(--mono);color:var(--muted);text-align:right}
+.count.over{color:var(--bad)}
+.slot{cursor:pointer}
+.confirm{border:1.5px solid var(--brass);background:color-mix(in srgb,var(--brass) 8%,var(--panel))}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font-size:13.5px}
+.kv dt{color:var(--muted)}
+.kv dd{margin:0;min-width:0;overflow-wrap:anywhere}
+
+/* overlays */
+.toasts{position:fixed;z-index:60;right:max(16px,env(safe-area-inset-right,0px));bottom:calc(16px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:8px;align-items:flex-end;pointer-events:none}
+.toast{pointer-events:auto;max-width:min(380px,calc(100vw - 32px));background:var(--fg);color:var(--bg);padding:10px 14px;border-radius:10px;font-size:14px;box-shadow:var(--shadow);animation:tin .3s var(--ease) both}
+.toast.bad{background:var(--bad);color:#fff}
+@keyframes tin{from{opacity:0;transform:translateY(10px) scale(.97)}}
+.modal{position:fixed;inset:0;z-index:50;background:rgba(5,6,14,.6);display:flex;align-items:center;justify-content:center;padding:16px;animation:fade .2s both}
+@keyframes fade{from{opacity:0}}
+.modal .card{width:min(520px,100%);max-height:calc(100vh - 32px);overflow:auto;animation:viewIn .3s var(--ease) both}
+.prog{height:8px;border-radius:8px;background:var(--panel2);overflow:hidden;border:1px solid var(--line)}
+.prog i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--sel),var(--brass));transition:width .2s linear}
+.prompter{position:fixed;inset:0;z-index:55;background:#05060c;color:#f4f1e6;display:flex;flex-direction:column}
+.prompter .pv{flex:1;overflow:hidden;position:relative;mask-image:linear-gradient(transparent,#000 18%,#000 82%,transparent)}
+.prompter .pt{position:absolute;left:0;right:0;padding:45vh max(24px,8vw);font:600 clamp(26px,4.4vw,52px)/1.45 var(--display);will-change:transform;white-space:pre-wrap}
+.prompter .pc{display:flex;gap:10px;align-items:center;justify-content:center;flex-wrap:wrap;padding:12px max(16px,env(safe-area-inset-right,0px)) calc(12px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));background:#0e1020}
+.prompter .pc .btn{background:#1a1e36;border-color:#2c3256;color:#f4f1e6}
+.prompter .mid{position:absolute;left:0;right:0;top:50%;height:2px;background:rgba(233,180,76,.5);pointer-events:none}
+
+/* responsive */
+@media (max-width:1100px){
+  .egrid{grid-template-columns:minmax(0,1fr) minmax(250px,300px)}
+  .egrid .binwrap{grid-column:1/-1;order:3}
+  .egrid .timeline{order:2}
+  .bin{grid-template-columns:repeat(auto-fill,minmax(90px,1fr))}
+}
+@media (max-width:820px){
+  .app{grid-template-columns:1fr}
+  .rail{position:fixed;inset:auto 0 0 0;top:auto;height:auto;z-index:30;flex-direction:row;justify-content:center;padding:6px max(8px,env(safe-area-inset-right,0px)) calc(6px + env(safe-area-inset-bottom,0px)) max(8px,env(safe-area-inset-left,0px));border-right:0;border-top:1px solid var(--line);background:color-mix(in srgb,var(--panel) 92%,transparent);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+  .rail .logo{display:none}
+  .nav{flex-direction:row;gap:0;width:100%;justify-content:space-around}
+  .nav button{width:auto;flex:1;padding:6px 0}
+  .views{padding-bottom:calc(90px + env(safe-area-inset-bottom,0px))}
+  .toasts{bottom:calc(84px + env(safe-area-inset-bottom,0px))}
+  .sgrid,.pubgrid,.egrid{grid-template-columns:minmax(0,1fr)}
+  .egrid .stage{order:0}.egrid .timeline{order:1}.egrid .insp{order:2}.egrid .binwrap{order:3}
+  .screen.short{height:auto;width:min(100%,340px)}
+}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+</style>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="ic-vault" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="3"/><path d="M12 3.5v3M12 17.5v3M3.5 12h3M17.5 12h3"/></symbol>
+    <symbol id="ic-grid" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/></symbol>
+    <symbol id="ic-pen" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4"/></symbol>
+    <symbol id="ic-film" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 9h18M3 15h18M8 5v14M16 5v14"/></symbol>
+    <symbol id="ic-search" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></symbol>
+    <symbol id="ic-image" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-8 9"/></symbol>
+    <symbol id="ic-send" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M21 3L10 14M21 3l-7 18-4-7-7-4 18-7z"/></symbol>
+    <symbol id="ic-play" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15l13-7.5z"/></symbol>
+    <symbol id="ic-pause" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4.5" width="4" height="15" rx="1"/><rect x="14" y="4.5" width="4" height="15" rx="1"/></symbol>
+    <symbol id="ic-back" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M11 7l-5 5 5 5M18 7l-5 5 5 5"/></symbol>
+    <symbol id="ic-fwd" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M13 7l5 5-5 5M6 7l5 5-5 5"/></symbol>
+    <symbol id="ic-plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="ic-spark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8z"/></symbol>
+    <symbol id="ic-cut" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="6" cy="7" r="2.5"/><circle cx="6" cy="17" r="2.5"/><path d="M8 8.5L20 18M8 15.5L20 6"/></symbol>
+    <symbol id="ic-text" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 6h14M12 6v13"/></symbol>
+    <symbol id="ic-download" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></symbol>
+    <symbol id="ic-upload" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V4M7 9l5-5 5 5M5 20h14"/></symbol>
+    <symbol id="ic-music" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 18V5l11-2v13"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/></symbol>
+    <symbol id="ic-mic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0014 0M12 18v3"/></symbol>
+    <symbol id="ic-trash" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></symbol>
+    <symbol id="ic-copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 00-1-1H5a1 1 0 00-1 1v10a1 1 0 001 1h3"/></symbol>
+    <symbol id="ic-cloud" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M7 18a4 4 0 01-.5-8A6 6 0 0118 9a4.5 4.5 0 01-.5 9z"/></symbol>
+    <symbol id="ic-ext" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 01-1 1H5a1 1 0 01-1-1V7a1 1 0 011-1h5"/></symbol>
+    <symbol id="ic-scroll" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M7 4h10M7 9h10M7 14h7M7 19h5"/></symbol>
+  </defs>
+</svg>
+
+<div class="app">
+  <aside class="rail">
+    <div class="logo" title="WonderVault"><svg><use href="#ic-vault"/></svg></div>
+    <nav class="nav" id="nav" aria-label="Sections">
+      <button data-v="projects"><svg><use href="#ic-grid"/></svg>Projects</button>
+      <button data-v="script"><svg><use href="#ic-pen"/></svg>Script</button>
+      <button data-v="edit"><svg><use href="#ic-film"/></svg>Edit</button>
+      <button data-v="media"><svg><use href="#ic-search"/></svg>Media</button>
+      <button data-v="thumb"><svg><use href="#ic-image"/></svg>Thumbnail</button>
+      <button data-v="publish"><svg><use href="#ic-send"/></svg>Publish</button>
+    </nav>
+  </aside>
+  <div class="main">
+    <header class="topbar">
+      <span class="label">WonderVault</span>
+      <span class="pname" id="pname">Vault Studio</span>
+      <span class="spacer"></span>
+      <span class="save" id="save"><i></i><span>Ready</span></span>
+    </header>
+    <div class="views" id="views"></div>
+  </div>
+</div>
+<div class="toasts" id="toasts" aria-live="polite"></div>
+<input type="file" id="filepick" accept="image/*,video/*,audio/*" multiple hidden>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Sortable/1.15.2/Sortable.min.js"></script>
+<script>
+(() => {
+"use strict";
+/* ---------- constants ---------- */
+const CHANNEL_ID = "UC1Zq4ouIyhTi5x5_LB_oQTA";
+const VIDIQ = "vidIQ";
+const METRICOOL = "Metricool Social Media Management";
+const TZ = "Asia/Tashkent", TZ_OFF = "+05:00";
+const STATUSES = ["idea","scripting","editing","ready","scheduled","published"];
+const IDEAS = [
+  {title:"What Would Happen If the Sun Disappeared?", format:"long", hook:"In 8 minutes and 20 seconds, you'd find out the Sun was gone. Here's everything that happens next.", idea:"Your planned first long-form video. Timeline from minute 0 to year 1 million."},
+  {title:"The Ship Found Sailing With No One Aboard", format:"short", hook:"In 1872 sailors found a ship drifting in the Atlantic. The food was there. The crew wasn't.", idea:"Mary Celeste. Unsolved-vanishing Shorts were breaking out (D.B. Cooper short hit 169x)."},
+  {title:"3 People Science Still Can't Fully Explain", format:"short", hook:"This woman remembers every day of her life. Every single one.", idea:"Hyperthymesia, congenital insensitivity to pain, extreme cold tolerance. Documented cases only."},
+  {title:"Look Closer: The First Photo of a Human Being", format:"short", hook:"This 1838 street looks empty. Look at the bottom left corner.", idea:"Daguerre's Boulevard du Temple photo. Zoom-in reveal."},
+  {title:"Vanished: 5 Disappearances That Were Never Solved", format:"long", hook:"Five cases. Planes, ships, a whole colony. None of them were ever found.", idea:"D.B. Cooper, Mary Celeste, Flight 19, Roanoke, Jim Thompson."},
+  {title:"Places on Earth That Baffled Scientists, and What They Found", format:"long", hook:"Rocks that move across a desert on their own. It took scientists 70 years to catch them doing it.", idea:"Sailing stones, Lake Hillier, the Eye of the Sahara. Give the real answers."}
+];
+const LIBS = [
+  {n:"Wikimedia Commons", d:"Public domain & CC images", u:q=>`https://commons.wikimedia.org/w/index.php?title=Special:MediaSearch&search=${q}`},
+  {n:"NASA Images", d:"Space photos & video, free", u:q=>`https://images.nasa.gov/search?q=${q}`},
+  {n:"Library of Congress", d:"Historic photos", u:q=>`https://www.loc.gov/photos/?q=${q}`},
+  {n:"Internet Archive", d:"Old film, newsreels, audio", u:q=>`https://archive.org/search?query=${q}`},
+  {n:"Smithsonian Open Access", d:"CC0 museum images", u:q=>`https://www.si.edu/search/collection-images?edan_q=${q}`},
+  {n:"Openverse", d:"CC-licensed search", u:q=>`https://openverse.org/search/?q=${q}`},
+  {n:"Pexels Videos", d:"Free stock video", u:q=>`https://www.pexels.com/search/videos/${q}/`},
+  {n:"Pixabay Videos", d:"Free stock video", u:q=>`https://pixabay.com/videos/search/${q}/`},
+  {n:"Unsplash", d:"Free photos", u:q=>`https://unsplash.com/s/photos/${q}`},
+  {n:"Freesound", d:"Sound effects (check license)", u:q=>`https://freesound.org/search/?q=${q}`},
+  {n:"YouTube Audio Library", d:"Music cleared for YouTube", u:()=>`https://studio.youtube.com/channel/${CHANNEL_ID}/music`},
+  {n:"YouTube search", d:"See what's already out there", u:q=>`https://www.youtube.com/results?search_query=${q}`}
+];
+
+/* ---------- helpers ---------- */
+const $ = (s, r=document) => r.querySelector(s);
+const $$ = (s, r=document) => [...r.querySelectorAll(s)];
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const clamp = (v,a,b) => Math.max(a, Math.min(b, v));
+const rid = (p="") => p + Date.now().toString(36) + Math.random().toString(36).slice(2,7);
+const fmtT = t => { t = Math.max(0,t||0); const m = Math.floor(t/60), s = t - m*60; return `${m}:${s.toFixed(1).padStart(4,"0")}`; };
+const ago = ts => { const d=(Date.now()-ts)/1000; if(d<60) return "just now"; if(d<3600) return Math.floor(d/60)+" min ago"; if(d<86400) return Math.floor(d/3600)+" h ago"; return Math.floor(d/86400)+" d ago"; };
+const easeOut = k => 1 - Math.pow(1-k, 3);
+const easeBack = k => { const c1=1.70158, c3=c1+1; return 1 + c3*Math.pow(k-1,3) + c1*Math.pow(k-1,2); };
+const icon = id => `<svg><use href="#ic-${id}"/></svg>`;
+function toast(msg, bad){ const t=document.createElement("div"); t.className="toast"+(bad?" bad":""); t.textContent=msg; $("#toasts").append(t); setTimeout(()=>{t.style.transition="opacity .3s";t.style.opacity="0";setTimeout(()=>t.remove(),320)}, bad?6000:3200); }
+function deepWalk(o, fn, depth=0){ if(depth>8||o==null) return; fn(o); if(Array.isArray(o)) o.forEach(x=>deepWalk(x,fn,depth+1)); else if(typeof o==="object") Object.values(o).forEach(x=>deepWalk(x,fn,depth+1)); }
+function deepFindKey(o, keys){ let found; deepWalk(o, x=>{ if(found!==undefined||typeof x!=="object"||Array.isArray(x)) return; for(const k of keys) if(typeof x[k]==="string"&&x[k]) { found=x[k]; return; } }); return found; }
+function parsePayload(res){ let p = res?.payload ?? res; if(typeof p==="string"){ try{p=JSON.parse(p)}catch{} } return p; }
+function textOf(res){ const p=parsePayload(res); if(typeof p==="string") return p; if(p?.answer) return p.answer; return (res?.content||[]).filter(c=>c.type==="text").map(c=>c.text).join("\n"); }
+function errText(e){ if(!e) return "Unknown error"; const c=e.code||""; const map={
+  server_not_connected:"isn't connected for you. Add it in claude.ai Settings → Connectors.",
+  needs_reauth:"needs to be reconnected in claude.ai Settings → Connectors.",
+  not_in_manifest:"isn't allowed for this page. Turn it on in the artifact's Permissions menu.",
+  approval_required:"needs your approval. Try again and choose Allow.",
+  blocked_by_policy:"is blocked by your organization's policy.",
+  selection_required:"has more than one connection. Choose one when claude.ai asks.",
+  server_unavailable:"is not responding right now. Try again in a minute."};
+  const srv=e.server?e.server+" ":"This connector ";
+  if(map[c]) return srv+map[c];
+  if(c==="tool_error"){ const m=String(e.message||""); if(/credit/i.test(m)) return "Not enough vidIQ credits for this. Credits refill on your plan's renewal date."; return m.slice(0,240)||"The tool reported an error."; }
+  return (e.message||String(e)).slice(0,240);
+}
+
+/* ---------- capabilities ---------- */
+const caps = {};
+async function useCap(n){ try{ return window.claude?.use ? await window.claude.use(n) : null; }catch{ return null; } }
+
+const STANDALONE = !(window.claude && window.claude.use);
+async function saveFile(name, blob){
+  if(caps.downloads===undefined) caps.downloads = await useCap("downloads");
+  if(caps.downloads){ try{ await caps.downloads.save({filename:name, data:blob}); toast("Saved"); }catch(e){ if(e?.code!=="declined"&&e?.code!=="cancelled") toast("Save failed: "+(e?.message||e?.code), true); } return; }
+  if(STANDALONE){ const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download=name; document.body.append(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href),10000); toast("Downloading "+name); return; }
+  toast("Saving files isn't available in this view.", true);
+}
+
+/* ---------- state ---------- */
+const S = { view:"projects", projects:[], openId:null, selScene:null, curT:0, playing:false, uid:null, mode:"local", balance:null, brand:null, voices:null, pubConfirm:false, lastRender:null, storyboard:null, aiOut:null, stock:[] };
+const P = () => S.projects.find(p=>p.id===S.openId) || null;
+function newProject(seed={}){
+  const fmt = seed.format || "short";
+  return { id:rid("p"), name:seed.title||"Untitled video", format:fmt, status:"idea", idea:seed.idea||"", hook:seed.hook||"", script:"", notes:"",
+    scenes:[], media:[],
+    captions:{on:true, style:"karaoke", pos:"lower", offset:0, wpc: fmt==="short"?3:6},
+    audio:{voice:null, music:null, voiceVol:1, musicVol:.22, duck:true},
+    publish:{title:seed.title||"", description:"", tags:[], type: fmt==="short"?"short":"video", privacy:"public", madeForKids:null, ai:false, category:"EDUCATION", when:"", videoUrl:"", draft:false, notify:true, history:[]},
+    thumb:{line1:"", line2:"", mediaId:null, dark:.4, color:"#FFD23F", side:"left"},
+    createdAt:Date.now(), updatedAt:Date.now() };
+}
+
+/* ---------- storage ---------- */
+const LS_KEY = "vaultstudio.projects.v1";
+let col = null, saveTimer = null, saving = false, dirty = new Set();
+function setSave(stateCls, txt){ const el=$("#save"); el.className="save "+(stateCls||""); el.lastChild.textContent=txt; }
+async function initStore(){
+  caps.db = await useCap("db"); caps.user = await useCap("user");
+  if(caps.db && caps.user){
+    try{ S.uid = await caps.user.id(); }catch{ S.uid=null; }
+    if(S.uid){
+      col = caps.db.collection("data/users/"+S.uid);
+      S.mode = "cloud";
+      let first = true;
+      const timer = setTimeout(()=>{ if(first){ setSave("err","Sync slow"); } }, 10000);
+      col.onSnapshot(snap=>{
+        clearTimeout(timer);
+        const remote = snap.docs.filter(d=>d.exists).map(d=>structuredClone(d.data()));
+        const byId = new Map(S.projects.map(p=>[p.id,p]));
+        S.projects = remote.map(r => dirty.has(r.id) && byId.get(r.id) ? byId.get(r.id) : r);
+        for(const p of byId.values()) if(dirty.has(p.id) && !S.projects.find(x=>x.id===p.id)) S.projects.push(p);
+        if(first){ first=false; migrateLocal(); setSave("","Synced"); render(); }
+        else if(S.view==="projects") render();
+      }, err=>{ clearTimeout(timer); setSave("err","Sync error"); toast("Couldn't load your saved projects: "+(err?.message||err?.code||"unknown"), true); });
+      return;
+    }
+  }
+  S.mode = "local";
+  try{ S.projects = JSON.parse(localStorage.getItem(LS_KEY)||"[]"); }catch{ S.projects=[]; }
+  setSave("","Saved on this device");
+  render();
+}
+function migrateLocal(){ let loc=[]; try{ loc = JSON.parse(localStorage.getItem(LS_KEY)||"[]"); }catch{} const missing = loc.filter(l=>!S.projects.find(p=>p.id===l.id)); if(missing.length){ missing.forEach(p=>{S.projects.push(p); dirty.add(p.id);}); scheduleSave(); } }
+function touch(){ const p=P(); if(!p) return; p.updatedAt=Date.now(); dirty.add(p.id); scheduleSave(); }
+function scheduleSave(){ clearTimeout(saveTimer); setSave("busy","Saving…"); saveTimer = setTimeout(flush, 900); }
+async function flush(){
+  if(S.mode==="local"){ try{ localStorage.setItem(LS_KEY, JSON.stringify(S.projects)); setSave("","Saved on this device"); }catch{ setSave("err","Not saved"); } dirty.clear(); return; }
+  if(saving){ scheduleSave(); return; }
+  saving = true;
+  try{
+    for(const id of [...dirty]){ const p=S.projects.find(x=>x.id===id); dirty.delete(id); if(p) await col.doc(id).set(structuredClone(p)); }
+    setSave("","Saved");
+  }catch(e){ setSave("err","Not saved"); toast("Saving failed: "+(e?.message||e?.code||"unknown")+". Your changes are still open here.", true); }
+  saving = false;
+  if(dirty.size) scheduleSave();
+}
+async function deleteProject(id){
+  S.projects = S.projects.filter(p=>p.id!==id); dirty.delete(id);
+  if(S.openId===id) S.openId=null;
+  if(S.mode==="cloud"){ try{ await col.doc(id).delete(); }catch(e){ toast("Delete failed: "+(e?.message||"unknown"), true); } }
+  else flush();
+  render();
+}
+
+/* ---------- media runtime ---------- */
+const RT = new Map();
+const mediaById = id => P()?.media.find(m=>m.id===id) || null;
+function mediaUrl(m){ if(!m) return null; const r=RT.get(m.id); if(r?.url) return r.url; if(m.assetId) return "/_blob/"+m.assetId; return null; }
+function isLocal(m){ return !!(m && (RT.get(m.id)?.url || m.assetId)); }
+function getEl(m){
+  if(!m) return null; const r = RT.get(m.id) || {}; if(r.el) return r.el;
+  const url = mediaUrl(m); if(!url) return null;
+  let el;
+  if(m.type==="image"){ el = new Image(); el.decoding="async"; el.onload = requestDraw; el.src = url; }
+  else if(m.type==="video"){ el = document.createElement("video"); el.muted=true; el.playsInline=true; el.loop=true; el.preload="auto"; el.addEventListener("loadeddata", requestDraw); el.addEventListener("seeked", requestDraw); el.src=url; }
+  else { el = new Audio(); el.preload="auto"; el.src=url; el.addEventListener("loadedmetadata", ()=>{ m.dur = el.duration; if(S.view==="edit") renderTimeline(); }); }
+  r.url = url; r.el = el; RT.set(m.id, r); return el;
+}
+const ready = el => el && (el instanceof HTMLImageElement ? (el.complete && el.naturalWidth>0) : el.readyState>=2);
+async function addFiles(files){
+  const p = P(); if(!p){ toast("Open a project first.", true); return; }
+  if(caps.assets===undefined) caps.assets = await useCap("assets");
+  for(const f of files){
+    const type = f.type.startsWith("image/")?"image": f.type.startsWith("video/")?"video": f.type.startsWith("audio/")?"audio":null;
+    if(!type){ toast(f.name+" isn't an image, video or audio file.", true); continue; }
+    const m = { id:rid("m"), name:f.name, type, size:f.size, addedAt:Date.now() };
+    RT.set(m.id, { url: URL.createObjectURL(f) });
+    p.media.push(m); touch(); renderBinSafe();
+    if(caps.assets && f.size <= 20*1024*1024){
+      try{ const up = await caps.assets.upload(f); m.assetId = up.id; touch(); renderBinSafe(); }
+      catch(e){ m.sessionOnly = true; toast(`${f.name} is only kept for this session (${e?.code||"upload failed"}).`, true); renderBinSafe(); }
+    } else { m.sessionOnly = true; if(f.size > 20*1024*1024) toast(`${f.name} is over 20 MB, so it's kept for this session only. Re-add it next time.`, true); renderBinSafe(); }
+    if(type==="audio"){ if(!p.audio.voice) p.audio.voice = m.id; else if(!p.audio.music) p.audio.music = m.id; getEl(m); touch(); }
+    if(type==="video") { const el = getEl(m); el.addEventListener("loadedmetadata", ()=>{ m.dur=el.duration; }, {once:true}); }
+  }
+  if(S.view==="edit") { renderTimeline(); renderInspector(); }
+}
+function renderBinSafe(){ if(S.view==="edit") renderBin(); if(S.view==="media") renderMyMedia(); }
+
+/* ---------- timing ---------- */
+const totalDur = p => (p?.scenes||[]).reduce((a,s)=>a+(+s.dur||0),0);
+function sceneAt(p, t){ let acc=0; const sc=p.scenes; for(let i=0;i<sc.length;i++){ const d=+sc[i].dur; if(t < acc+d || i===sc.length-1) return {i, s:sc[i], local:clamp(t-acc,0,d), start:acc}; acc+=d; } return null; }
+const TD = s => s.trans==="cut" ? 0 : Math.min(.45, s.dur/2);
+
+/* ---------- captions ---------- */
+let capCache = { key:"", words:[], times:[] };
+function speakText(p){ return (p.script||"").replace(/\[[^\]]*\]|\([^)]*\)/g," ").replace(/^#+.*$/gm," ").replace(/\s+/g," ").trim(); }
+function capWords(p){
+  const voiceEl = getEl(mediaById(p.audio.voice));
+  const D = (voiceEl && isFinite(voiceEl.duration) && voiceEl.duration>0) ? voiceEl.duration : totalDur(p);
+  const key = speakText(p)+"|"+D.toFixed(2);
+  if(capCache.key===key) return capCache;
+  const words = speakText(p).split(" ").filter(Boolean);
+  const w = words.map(x=>x.length+2 + (/[.,!?;:]$/.test(x)?3:0));
+  const sum = w.reduce((a,b)=>a+b,0)||1; let acc=0;
+  const times = w.map(x=>{ const t=acc/sum*D; acc+=x; return t; });
+  capCache = {key, words, times}; return capCache;
+}
+
+/* ---------- renderer ---------- */
+const FONT = '"Bricolage Grotesque", system-ui, sans-serif';
+function drawMedia(ctx, el, W, H, fit, kb, prog){
+  const iw = el.videoWidth||el.naturalWidth, ih = el.videoHeight||el.naturalHeight; if(!iw||!ih) return;
+  const cover = Math.max(W/iw, H/ih), contain = Math.min(W/iw, H/ih);
+  let z=1, dx=0, dy=0; const e = easeOut(clamp(prog,0,1))*.6 + clamp(prog,0,1)*.4;
+  if(kb==="in") z = 1 + .12*e; else if(kb==="out") z = 1.12 - .12*e; else if(kb==="pan"){ z=1.14; dx=(e-.5)*.1*W; } else if(kb==="up"){ z=1.14; dy=(.5-e)*.1*H; }
+  if(fit==="contain"){
+    ctx.save(); ctx.globalAlpha*=.35; const cw=iw*cover*1.1, ch=ih*cover*1.1; ctx.drawImage(el,(W-cw)/2,(H-ch)/2,cw,ch); ctx.restore();
+    const w=iw*contain*z, h=ih*contain*z; ctx.drawImage(el,(W-w)/2+dx,(H-h)/2+dy,w,h);
+  } else { const w=iw*cover*z, h=ih*cover*z; ctx.drawImage(el,(W-w)/2+dx,(H-h)/2+dy,w,h); }
+}
+function tokens(text){ const out=[]; text.split("\n").forEach((line,li)=>{ if(li) out.push({br:true}); line.split(/\s+/).filter(Boolean).forEach(w=>{ out.push({w:w.replace(/\*/g,""), hl:/\*/.test(w)}); }); }); return out; }
+function layoutWords(ctx, toks, maxW){ const lines=[[]]; let lw=0; const sp=ctx.measureText(" ").width; for(const t of toks){ if(t.br){ lines.push([]); lw=0; continue; } const w=ctx.measureText(t.w).width; if(lw>0 && lw+sp+w>maxW){ lines.push([]); lw=0; } const L=lines[lines.length-1]; L.push({...t, width:w}); lw += (L.length>1?sp:0)+w; } return {lines:lines.filter(l=>l.length), sp}; }
+function drawWords(ctx, lay, cx, cy, fs, lh, color, hlColor, stroke, activeIdx){
+  ctx.textAlign="left";
+  const n = lay.lines.length; let y = cy - (n-1)*lh/2; let gi = 0;
+  for(const L of lay.lines){ const lw = L.reduce((a,t)=>a+t.width,0) + lay.sp*(L.length-1); let x = cx - lw/2;
+    for(const t of L){ if(stroke){ ctx.lineWidth = fs*.16; ctx.strokeStyle="rgba(0,0,0,.92)"; ctx.strokeText(t.w, x, y); }
+      ctx.fillStyle = (t.hl || gi===activeIdx) ? hlColor : color; ctx.fillText(t.w, x, y); x += t.width + lay.sp; gi++; }
+    y += lh; }
+}
+function drawSceneText(ctx, W, H, p, s, local){
+  const raw = (s.text||"").trim(); if(!raw) return;
+  const short = p.format==="short"; const fs = W*(short?.082:.056)*(s.textSize||1);
+  ctx.save(); ctx.font = `800 ${fs}px ${FONT}`; ctx.textBaseline="middle"; ctx.lineJoin="round";
+  let toks = tokens(raw); const anim = s.textAnim||"pop"; const k = clamp(local/.38,0,1);
+  if(anim==="type"){ let chars = Math.floor(local*32); const t2=[]; for(const t of toks){ if(t.br){t2.push(t); continue;} if(chars<=0) break; t2.push({...t, w:t.w.slice(0,chars)}); chars -= t.w.length+1; } toks=t2; }
+  const lay = layoutWords(ctx, toks, W*.84);
+  const y = s.textPos==="center" ? H*.5 : s.textPos==="bottom" ? H*(short?.6:.74) : H*(short?.2:.2);
+  ctx.translate(W/2, y);
+  if(anim==="pop"){ const sc = .6 + .4*easeBack(k); ctx.scale(sc, sc); ctx.globalAlpha *= clamp(k*2.2,0,1); }
+  else if(anim==="rise"){ ctx.translate(0, (1-easeOut(k))*fs*1.2); ctx.globalAlpha *= easeOut(k); }
+  else if(anim==="fade"){ ctx.globalAlpha *= easeOut(k); }
+  drawWords(ctx, lay, 0, 0, fs, fs*1.12, "#FFFFFF", s.hl||"#FFD23F", true, -1);
+  ctx.restore();
+}
+function drawCaptions(ctx, W, H, p, t){
+  const c = p.captions; if(!c?.on) return; const cw = capWords(p); if(!cw.words.length) return;
+  const tt = t - (+c.offset||0); let wi = -1; for(let i=0;i<cw.times.length;i++){ if(cw.times[i]<=tt) wi=i; else break; } if(wi<0) return;
+  if(wi === cw.words.length-1 && tt - cw.times[wi] > 1.2) return;
+  const n = +c.wpc||3; const ci = Math.floor(wi/n); const words = cw.words.slice(ci*n, ci*n+n); const active = wi - ci*n;
+  const short = p.format==="short"; const fs = W*(short?.068:.042);
+  ctx.save(); ctx.textBaseline="middle"; ctx.lineJoin="round";
+  const upper = c.style!=="clean"; ctx.font = `800 ${fs}px ${FONT}`;
+  const toks = words.map(w=>({w: upper? w.toUpperCase(): w}));
+  const lay = layoutWords(ctx, toks, W*.82);
+  const y = c.pos==="middle" ? H*.5 : H*(short?.73:.86);
+  const since = tt - cw.times[ci*n]; const pk = clamp(since/.14,0,1); const sc = 1.08 - .08*easeOut(pk);
+  ctx.translate(W/2, y); ctx.scale(sc, sc);
+  if(c.style==="clean"){ const lh=fs*1.15; const h=lay.lines.length*lh+fs*.5; const w=Math.max(...lay.lines.map(L=>L.reduce((a,t)=>a+t.width,0)+lay.sp*(L.length-1)))+fs; ctx.fillStyle="rgba(0,0,0,.55)"; roundRect(ctx,-w/2,-h/2,w,h,fs*.3); ctx.fill(); drawWords(ctx, lay, 0, 0, fs, lh, "#FFFFFF", "#FFFFFF", false, -1); }
+  else drawWords(ctx, lay, 0, 0, fs, fs*1.12, "#FFFFFF", "#FFD23F", true, c.style==="karaoke"?active:-1);
+  ctx.restore();
+}
+function roundRect(ctx,x,y,w,h,r){ ctx.beginPath(); ctx.moveTo(x+r,y); ctx.arcTo(x+w,y,x+w,y+h,r); ctx.arcTo(x+w,y+h,x,y+h,r); ctx.arcTo(x,y+h,x,y,r); ctx.arcTo(x,y,x+w,y,r); ctx.closePath(); }
+function drawScene(ctx, W, H, p, s, local, preview){
+  const g = ctx.createLinearGradient(0,0,W,H); g.addColorStop(0, s.bg||"#141a3a"); g.addColorStop(1, "#05060c"); ctx.fillStyle=g; ctx.fillRect(0,0,W,H);
+  const m = mediaById(s.mediaId);
+  if(m){ const el = getEl(m);
+    if(el && ready(el)) drawMedia(ctx, el, W, H, s.fit||"cover", s.kb||"in", local/(s.dur||1));
+    else if(preview){ ctx.save(); ctx.fillStyle="rgba(255,255,255,.55)"; ctx.font=`600 ${W*.04}px ${FONT}`; ctx.textAlign="center"; ctx.textBaseline="middle"; ctx.fillText(m.remoteUrl && !isLocal(m) ? "Stock clip · shows in cloud render" : "Loading media…", W/2, H*.5); ctx.restore(); }
+  } else if(preview && !s.text){ ctx.save(); ctx.fillStyle="rgba(255,255,255,.4)"; ctx.font=`600 ${W*.04}px ${FONT}`; ctx.textAlign="center"; ctx.fillText(s.visual ? "Needs: "+s.visual.slice(0,40) : "Empty scene", W/2, H*.5); ctx.restore(); }
+  if(s.vignette!==false){ const v=ctx.createRadialGradient(W/2,H/2,Math.min(W,H)*.35,W/2,H/2,Math.max(W,H)*.75); v.addColorStop(0,"rgba(0,0,0,0)"); v.addColorStop(1,"rgba(0,0,0,.45)"); ctx.fillStyle=v; ctx.fillRect(0,0,W,H); }
+  drawSceneText(ctx, W, H, p, s, local);
+}
+function drawFrame(ctx, W, H, t, preview){
+  const p = P(); ctx.save(); ctx.textAlign="center"; ctx.fillStyle="#05060c"; ctx.fillRect(0,0,W,H);
+  if(!p || !p.scenes.length){ if(preview){ ctx.fillStyle="#9097b9"; ctx.font=`600 ${W*.045}px ${FONT}`; ctx.textBaseline="middle"; ctx.fillText("Add media or a text scene", W/2, H/2); } ctx.restore(); return; }
+  const at = sceneAt(p, t); const td = TD(at.s);
+  if(at.i>0 && at.local < td){
+    const prev = p.scenes[at.i-1]; drawScene(ctx,W,H,p,prev,prev.dur,preview);
+    const k = easeOut(at.local/td); ctx.save();
+    switch(at.s.trans){
+      case "slide": ctx.translate((1-k)*W,0); break;
+      case "zoom": ctx.globalAlpha=k; ctx.translate(W/2,H/2); ctx.scale(1.2-.2*k,1.2-.2*k); ctx.translate(-W/2,-H/2); break;
+      case "wipe": ctx.beginPath(); ctx.rect(0,0,W*k,H); ctx.clip(); break;
+      case "flash": break;
+      default: ctx.globalAlpha=k;
+    }
+    drawScene(ctx,W,H,p,at.s,at.local,preview); ctx.restore();
+    if(at.s.trans==="flash"){ ctx.fillStyle=`rgba(255,255,255,${(1-k)*.85})`; ctx.fillRect(0,0,W,H); }
+  } else drawScene(ctx,W,H,p,at.s,at.local,preview);
+  drawCaptions(ctx,W,H,p,t);
+  ctx.restore();
+}
+
+/* ---------- playback ---------- */
+let AC=null, recDest=null; const nodes=new Map();
+function ensureAudio(){
+  if(!AC){ try{ AC = new (window.AudioContext||window.webkitAudioContext)(); recDest = AC.createMediaStreamDestination(); }catch{ AC=null; } }
+  if(AC && AC.state==="suspended") AC.resume().catch(()=>{});
+}
+function gainFor(m){
+  if(!AC||!m) return null; if(nodes.has(m.id)) return nodes.get(m.id);
+  const el = getEl(m); if(!el) return null;
+  try{ const src = AC.createMediaElementSource(el); const g = AC.createGain(); src.connect(g); g.connect(AC.destination); g.connect(recDest); nodes.set(m.id, g); return g; }catch{ return null; }
+}
+function syncMedia(t, playing){
+  const p=P(); if(!p||!p.scenes.length) return; const at=sceneAt(p,t);
+  p.scenes.forEach((s,i)=>{ const m=mediaById(s.mediaId); if(!m||m.type!=="video") return; const el=getEl(m); if(!el) return;
+    const isCur = i===at.i, isPrevT = i===at.i-1 && at.local<TD(at.s);
+    if(isCur){ const want=(+s.trimIn||0)+at.local; const d=el.duration||0; const w = d? want % d : want;
+      if(playing){ if(el.paused){ try{el.currentTime=w}catch{} el.play().catch(()=>{}); } else if(Math.abs(el.currentTime-w)>.4) { try{el.currentTime=w}catch{} } }
+      else { if(!el.paused) el.pause(); if(Math.abs(el.currentTime-w)>.05) { try{el.currentTime=w}catch{} } } }
+    else if(!isPrevT && !el.paused) el.pause();
+  });
+  const vm = mediaById(p.audio.voice), mm = mediaById(p.audio.music);
+  const ve = vm && getEl(vm), me = mm && getEl(mm);
+  let voiceOn = false;
+  if(ve){ const g=gainFor(vm); const vd = ve.duration||0; const inRange = !vd || t < vd;
+    if(playing && inRange){ voiceOn=true; if(ve.paused){ try{ve.currentTime=t}catch{} ve.play().catch(()=>{}); } else if(Math.abs(ve.currentTime-t)>.3){ try{ve.currentTime=t}catch{} } }
+    else if(!ve.paused) ve.pause();
+    if(g) g.gain.value = +p.audio.voiceVol; else ve.volume = clamp(+p.audio.voiceVol,0,1); }
+  if(me){ const g=gainFor(mm); me.loop=true; const md=me.duration||0; const w = md? t%md : t;
+    if(playing){ if(me.paused){ try{me.currentTime=w}catch{} me.play().catch(()=>{}); } } else if(!me.paused) me.pause();
+    const vol = +p.audio.musicVol * (p.audio.duck && voiceOn ? .5 : 1);
+    if(g) g.gain.setTargetAtTime(vol, AC.currentTime, .15); else me.volume = clamp(vol,0,1); }
+}
+let pv = null, raf = 0, clock = {start:0, t0:0}, drawPending=false;
+function requestDraw(){ if(drawPending||S.playing) return; drawPending=true; requestAnimationFrame(()=>{ drawPending=false; paintPreview(); }); }
+function paintPreview(){ if(!pv) return; drawFrame(pv.ctx, pv.cv.width, pv.cv.height, S.curT, true); updateTimeUI(); }
+function play(){ const p=P(); if(!p||!p.scenes.length) return; ensureAudio(); if(S.curT >= totalDur(p)-.05) S.curT=0; S.playing=true; clock={start:performance.now(), t0:S.curT}; syncMedia(S.curT,true); setPlayIcon(); cancelAnimationFrame(raf); raf=requestAnimationFrame(loop); }
+function pause(){ S.playing=false; cancelAnimationFrame(raf); syncMedia(S.curT,false); setPlayIcon(); requestDraw(); }
+function loop(now){ if(!S.playing) return; const p=P(); const T=totalDur(p); S.curT = clock.t0 + (now-clock.start)/1000; if(S.curT>=T){ S.curT=T; pause(); return; } syncMedia(S.curT,true); paintPreview(); raf=requestAnimationFrame(loop); }
+function seek(t){ const p=P(); S.curT = clamp(t,0,totalDur(p)); if(S.playing){ clock={start:performance.now(), t0:S.curT}; } syncMedia(S.curT,S.playing); requestDraw(); updateTimeUI(); }
+function setPlayIcon(){ const b=$("#playbtn"); if(b) b.innerHTML = S.playing? icon("pause"): icon("play"); }
+let pxs = 60;
+function updateTimeUI(){ const p=P(); const tc=$("#tc"); if(tc) tc.textContent = fmtT(S.curT)+" / "+fmtT(totalDur(p)); const ph=$("#playhead"); if(ph) ph.style.transform=`translateX(${S.curT*pxs}px)`; }
+
+/* ---------- AI (sample) ---------- */
+const CH_CTX = "You write for WonderVault, an English YouTube channel of amazing facts and mysteries (science, history, space, nature, unsolved mysteries). Tone: curious, vivid, plain words, short sentences, no clickbait lies. Never invent facts; when unsure, say a claim needs checking.";
+async function ai(prompt, opts={}){
+  if(caps.sample===undefined) caps.sample = await useCap("sample");
+  if(!caps.sample){ toast("AI help isn't available in this view. Open the page on claude.ai while signed in.", true); throw {code:"unavailable"}; }
+  try{ return opts.json ? await caps.sample.json(prompt, {modelTier:opts.tier||"default", onText:opts.onText}) : (await caps.sample(prompt, {modelTier:opts.tier||"default", onText:opts.onText})).text; }
+  catch(e){ const m = {not_granted:"AI help needs your permission. Allow it when claude.ai asks.", rate_limited:"AI is busy for a moment. Try again shortly.", refused:"Claude declined that request.", invalid_json:"The AI reply came back in the wrong shape. Try again."}[e?.code] || ("AI request failed: "+(e?.message||e?.code||"unknown")); toast(m, true); throw e; }
+}
+async function busy(btn, fn){ if(!btn) return fn(); const html=btn.innerHTML; btn.disabled=true; btn.classList.add("shimmer"); try{ return await fn(); }catch(e){ console.warn(e); } finally{ btn.disabled=false; btn.classList.remove("shimmer"); btn.innerHTML=html; } }
+
+/* ---------- MCP ---------- */
+async function mcp(server, tool, input){
+  if(caps.mcp===undefined) caps.mcp = await useCap("mcp");
+  if(!caps.mcp) throw {code:"unavailable", message:"Connectors aren't available in this view. Open the page on claude.ai while signed in."};
+  return caps.mcp.callTool(server, tool, input);
+}
+async function refreshBalance(){ try{ const r = await mcp(VIDIQ,"vidiq_balance",{}); const p=parsePayload(r); S.balance = typeof p?.totalCredits==="number" ? p : null; }catch(e){ S.balance = {error: errText(e)}; } if(S.view==="media") renderBalance(); }
+const credits = () => typeof S.balance?.totalCredits==="number" ? S.balance.totalCredits : null;
+async function pollJob(jobId, onTick){
+  for(let i=0;i<120;i++){
+    await new Promise(r=>setTimeout(r, i<3?4000:7000));
+    let r; try{ r = await mcp(VIDIQ,"vidiq_job_poll",{mcpJobId:jobId}); }catch(e){ if(e?.retryable) continue; throw e; }
+    const p = parsePayload(r); const st = (p?.status||deepFindKey(p,["status"])||"").toLowerCase();
+    onTick && onTick(st, p);
+    if(st==="completed") return p;
+    if(st==="failed"||st==="expired"||st==="refunded") throw {code:"job_"+st, message:"The job "+st+(p?.refunded?" and your credits were refunded.":".")};
+  }
+  throw {code:"timeout", message:"Still running after 12 minutes. Check vidIQ jobs later."};
+}
+
+/* ---------- nav / render ---------- */
+function go(v){ if(S.playing) pause(); S.view=v; render(); window.scrollTo({top:0}); }
+$("#nav").addEventListener("click", e=>{ const b=e.target.closest("button[data-v]"); if(b) go(b.dataset.v); });
+function render(){
+  $$("#nav button").forEach(b=>{ if(b.dataset.v===S.view) b.setAttribute("aria-current","page"); else b.removeAttribute("aria-current"); });
+  const p = P(); $("#pname").textContent = p ? p.name : "Vault Studio";
+  const v = $("#views"); pv = null;
+  if(S.view!=="projects" && !p){ v.innerHTML = `<div class="view"><div class="empty"><h3>Open a project first</h3><p>Pick a video on the Projects tab or start a new one.</p><button class="btn primary" id="gop">${icon("grid")} Go to projects</button></div></div>`; $("#gop").onclick=()=>go("projects"); return; }
+  ({projects:vProjects, script:vScript, edit:vEdit, media:vMedia, thumb:vThumb, publish:vPublish})[S.view]();
+}
+
+/* ---------- Projects view ---------- */
+function vProjects(){
+  const list = [...S.projects].sort((a,b)=>b.updatedAt-a.updatedAt);
+  $("#views").innerHTML = `<div class="view">
+    <div class="hero"><div class="stack" style="gap:6px"><span class="label">${S.mode==="cloud"?"Synced to your account":"Saved in this browser"}</span>${STANDALONE?`<div class="note" style="max-width:560px">Web version: scripting, editing, captions, export and thumbnails work here. AI help, vidIQ media and Metricool publishing only work in the claude.ai version of Vault Studio.</div>`:""}<h1>Make the next <em>wonder</em>.</h1></div>
+      <div class="row"><button class="btn primary" data-new="short">${icon("plus")} New Short</button><button class="btn" data-new="long">${icon("plus")} New long-form</button></div></div>
+    ${list.length? `<div class="pgrid">${list.map(p=>`<button class="pcard" data-open="${p.id}">
+        <div class="meta"><span class="chip ${p.format}">${p.format==="short"?"Short":"Long-form"}</span><span class="chip st-${p.status}">${p.status}</span></div>
+        <h3>${esc(p.name)}</h3><p class="muted" style="font-size:13.5px">${esc((p.hook||p.idea||"No hook yet").slice(0,110))}</p>
+        <div class="foot"><span>${p.scenes.length} scenes · ${fmtT(totalDur(p))}</span><span>${ago(p.updatedAt)}</span></div></button>`).join("")}</div>`
+      : `<div class="empty"><h3>No projects yet</h3><p>Start from one of the ideas below or create a blank video.</p></div>`}
+    <div class="sec-h"><h2>Idea bank</h2><span class="muted" style="font-size:13px">From your WonderVault brief</span></div>
+    <div class="ideas">${IDEAS.map((d,i)=>`<div class="idea"><div class="row"><span class="chip ${d.format}">${d.format==="short"?"Short":"Long-form"}</span></div><h3>${esc(d.title)}</h3><p class="muted">${esc(d.hook)}</p><div class="row"><button class="btn sm" data-idea="${i}">${icon("plus")} Start this video</button></div></div>`).join("")}</div>
+  </div>`;
+  $$("[data-new]").forEach(b=>b.onclick=()=>{ const p=newProject({format:b.dataset.new}); S.projects.push(p); S.openId=p.id; dirty.add(p.id); scheduleSave(); go("script"); });
+  $$("[data-idea]").forEach(b=>b.onclick=()=>{ const p=newProject(IDEAS[+b.dataset.idea]); p.status="scripting"; S.projects.push(p); S.openId=p.id; dirty.add(p.id); scheduleSave(); go("script"); });
+  $$("[data-open]").forEach(b=>b.onclick=()=>{ S.openId=b.dataset.open; S.selScene=null; S.curT=0; S.storyboard=null; S.aiOut=null; S.pubConfirm=false; go("script"); });
+}
+
+/* ---------- Script view ---------- */
+function wpm(p){ return p.format==="short"?165:150; }
+function scriptStats(p){ const words = speakText(p).split(" ").filter(Boolean).length; const secs = words/wpm(p)*60; return {words, secs}; }
+function vScript(){
+  const p=P();
+  $("#views").innerHTML = `<div class="view sgrid">
+    <div class="stack">
+      <div class="card stack">
+        <div class="row"><label class="field grow"><span>Project name</span><input type="text" id="s-name" value="${esc(p.name)}"></label>
+          <label class="field"><span>Format</span><div class="seg" id="s-fmt"><button data-f="short" aria-pressed="${p.format==="short"}">Short</button><button data-f="long" aria-pressed="${p.format==="long"}">Long-form</button></div></label>
+          <label class="field"><span>Status</span><select id="s-status">${STATUSES.map(s=>`<option ${s===p.status?"selected":""}>${s}</option>`).join("")}</select></label></div>
+        <label class="field"><span>Idea / angle</span><textarea id="s-idea" rows="2">${esc(p.idea)}</textarea></label>
+        <label class="field"><span>Hook · first 3 seconds</span><textarea id="s-hook" rows="2">${esc(p.hook)}</textarea></label>
+      </div>
+      <div class="card stack">
+        <div class="row" style="justify-content:space-between"><h3>Script</h3><div class="row"><button class="btn sm" id="s-prompt">${icon("scroll")} Teleprompter</button><button class="btn sm" id="s-copy">${icon("copy")} Copy</button></div></div>
+        <textarea id="s-script" class="script-ta" placeholder="Write the voiceover here. Text in [brackets] or (parentheses) is treated as a direction and left out of captions.">${esc(p.script)}</textarea>
+        <div class="stack" style="gap:6px"><div class="meter" id="s-meter"><i></i></div><div class="row muted mono" id="s-stats" style="justify-content:space-between"></div></div>
+        <div class="aibar">
+          <button class="btn ai sm" data-ai="write">${icon("spark")} Write script</button>
+          <button class="btn ai sm" data-ai="hooks">${icon("spark")} 5 hooks</button>
+          <button class="btn ai sm" data-ai="tighten">${icon("spark")} Tighten</button>
+          <button class="btn ai sm" data-ai="fact">${icon("spark")} Fact-check flags</button>
+          <button class="btn ai sm" data-ai="board">${icon("spark")} Storyboard</button>
+        </div>
+      </div>
+    </div>
+    <div class="stack">
+      <div class="card stack"><h3>Assistant</h3><div class="out" id="s-out"><p class="muted" style="font-size:14px">Results from the buttons under the script appear here. Claude can't browse the web from this page, so fact-check flags tell you what to verify, not proof.</p></div></div>
+      <div class="card stack"><h3>Notes</h3><textarea id="s-notes" rows="6" placeholder="Sources, links, things to check…">${esc(p.notes)}</textarea></div>
+    </div></div>`;
+  const upd = () => { const st=scriptStats(p); const lim = p.format==="short"?60:600; const pct = clamp(st.secs/lim*100,0,100); $("#s-meter i").style.width=pct+"%"; $("#s-meter").classList.toggle("over", p.format==="short" && st.secs>60); $("#s-stats").innerHTML = `<span>${st.words} words</span><span>≈ ${fmtT(st.secs)} spoken ${p.format==="short"?"· Shorts limit 3:00, aim ≤ 0:60":""}</span>`; };
+  upd();
+  const bind = (id, key, after) => $(id).addEventListener("input", e=>{ p[key]=e.target.value; touch(); after&&after(); });
+  bind("#s-name","name",()=>{$("#pname").textContent=p.name; if(!p.publish.title) p.publish.title=p.name;}); bind("#s-idea","idea"); bind("#s-hook","hook"); bind("#s-script","script",upd); bind("#s-notes","notes");
+  $("#s-status").onchange = e=>{ p.status=e.target.value; touch(); };
+  $$("#s-fmt button").forEach(b=>b.onclick=()=>{ p.format=b.dataset.f; p.publish.type = p.format==="short"?"short":"video"; p.captions.wpc = p.format==="short"?3:6; touch(); vScript(); });
+  $("#s-copy").onclick = ()=>{ navigator.clipboard?.writeText(p.script).then(()=>toast("Script copied"), ()=>{ const ta=$("#s-script"); ta.focus(); ta.select(); toast("Press Ctrl+C / ⌘C to copy"); }); };
+  $("#s-prompt").onclick = ()=>teleprompter(p);
+  if(S.aiOut) renderAiOut();
+  $$("[data-ai]").forEach(b=>b.onclick=()=>busy(b, ()=>scriptAI(b.dataset.ai)));
+}
+async function scriptAI(kind){
+  const p=P(); const fmt = p.format==="short" ? "a YouTube Short (45–58 seconds spoken, about 130–150 words)" : "a long-form YouTube video (8–12 minutes, with clear sections)";
+  const base = `${CH_CTX}\n\nVideo: ${p.name}\nFormat: ${fmt}\nIdea: ${p.idea}\nHook: ${p.hook}\n`;
+  if(kind==="write"){
+    const ta=$("#s-script"); const before=p.script;
+    const text = await ai(base + `\nWrite the full voiceover script. Start with the hook as the first line. ${p.format==="short"?"End with a one-line twist or question that makes viewers rewatch or comment.":"Use section headings as lines starting with ## and put [visual directions] in brackets."} Plain text only, no preamble.`, {onText:({text})=>{ if(ta){ ta.value=text; } }});
+    p.script = text.trim(); if(before) p.notes = (p.notes? p.notes+"\n\n":"") + "Previous script draft:\n"+before; touch(); vScript(); toast("Script written. Your previous draft was moved to Notes."); return;
+  }
+  if(kind==="tighten"){ if(!p.script.trim()) return toast("Write or generate a script first.", true); const ta=$("#s-script"); const before=p.script;
+    const text = await ai(base + `\nScript:\n${p.script}\n\nTighten this script: cut filler, sharpen verbs, keep every fact, keep it in the same voice. ${p.format==="short"?"Target 130–150 words.":""} Reply with only the new script.`, {onText:({text})=>{ if(ta) ta.value=text; }});
+    p.script=text.trim(); p.notes=(p.notes?p.notes+"\n\n":"")+"Before tightening:\n"+before; touch(); vScript(); return; }
+  if(kind==="hooks"){ const arr = await ai(base + `\nScript so far:\n${p.script.slice(0,3000)}\n\nWrite 5 alternative hooks for the first 3 seconds, each under 20 words, each a different technique (shocking fact, question, visual reveal, stakes, contradiction). Reply with only a JSON array of {"hook": string, "technique": string}.`, {json:true, tier:"quick"});
+    S.aiOut = {kind:"hooks", items: Array.isArray(arr)?arr:[]}; renderAiOut(); return; }
+  if(kind==="fact"){ if(!p.script.trim()) return toast("Write or generate a script first.", true); const arr = await ai(base + `\nScript:\n${p.script}\n\nList every factual claim that a viewer could challenge. For each give risk (low/medium/high that it's wrong or disputed), a short note on what's uncertain, and where to verify it (type of source). Reply with only a JSON array of {"claim":string,"risk":"low"|"medium"|"high","note":string,"verify":string}.`, {json:true});
+    S.aiOut = {kind:"fact", items: Array.isArray(arr)?arr:[]}; renderAiOut(); return; }
+  if(kind==="board"){ if(!p.script.trim()) return toast("Write or generate a script first.", true); const arr = await ai(base + `\nScript:\n${p.script}\n\nSplit this into ${p.format==="short"?"8–14":"15–30"} visual scenes in order. For each: on-screen text (max 6 words, or empty), the visual to show, a stock/archive search phrase, and duration in seconds so the total matches the spoken length (~${Math.round(scriptStats(p).secs)}s). Reply with only a JSON array of {"text":string,"visual":string,"search":string,"dur":number}.`, {json:true});
+    S.aiOut = {kind:"board", items: Array.isArray(arr)?arr:[]}; renderAiOut(); return; }
+}
+function renderAiOut(){
+  const o=$("#s-out"); if(!o||!S.aiOut) return; const p=P(); const {kind, items}=S.aiOut;
+  if(!items.length){ o.innerHTML=`<p class="muted">No results came back. Try again.</p>`; return; }
+  if(kind==="hooks") o.innerHTML = items.map((h,i)=>`<div class="item" style="animation-delay:${i*40}ms"><div class="grow"><b>${esc(h.hook)}</b><div class="muted" style="font-size:12.5px">${esc(h.technique||"")}</div></div><button class="btn sm" data-usehook="${i}">Use</button></div>`).join("");
+  if(kind==="fact") o.innerHTML = items.map((f,i)=>`<div class="item" style="animation-delay:${i*40}ms"><span class="risk ${esc(f.risk)}">${esc(f.risk)}</span><div class="grow"><b>${esc(f.claim)}</b><div class="muted" style="font-size:13px">${esc(f.note)}${f.verify?` · Verify: ${esc(f.verify)}`:""}</div></div></div>`).join("");
+  if(kind==="board"){ const tot = items.reduce((a,x)=>a+(+x.dur||0),0);
+    o.innerHTML = `<div class="row" style="justify-content:space-between"><span class="muted mono">${items.length} scenes · ${fmtT(tot)}</span><button class="btn primary sm" id="addboard">${icon("plus")} Add to timeline</button></div>` + items.map((s,i)=>`<div class="item" style="animation-delay:${i*30}ms"><span class="mono muted">${String(i+1).padStart(2,"0")}</span><div class="grow"><b>${esc(s.text||"(no text)")}</b><div class="muted" style="font-size:13px">${esc(s.visual)} · <i>${esc(s.search)}</i> · ${(+s.dur||0).toFixed(1)}s</div></div></div>`).join("");
+    $("#addboard").onclick=()=>{ items.forEach(x=>p.scenes.push(newScene({text:x.text||"", visual:x.visual||"", search:x.search||"", dur:clamp(+x.dur||3,.5,30)}))); p.status = p.status==="idea"||p.status==="scripting" ? "editing" : p.status; touch(); toast(items.length+" scenes added. Fill them with media on the Edit tab."); go("edit"); }; }
+  $$("[data-usehook]").forEach(b=>b.onclick=()=>{ p.hook = items[+b.dataset.usehook].hook; touch(); $("#s-hook").value=p.hook; toast("Hook updated"); });
+}
+function teleprompter(p){
+  const el=document.createElement("div"); el.className="prompter"; el.innerHTML=`<div class="pv"><div class="pt" id="pt"></div><div class="mid"></div></div><div class="pc"><button class="btn" id="pp">${icon("play")} Start</button><label class="row" style="color:#c9c6bb">Speed <input type="range" id="psp" min="20" max="160" value="60" style="width:140px"></label><button class="btn" id="prs">Restart</button><button class="btn" id="px">Close</button></div>`;
+  document.body.append(el); $("#pt",el).textContent = p.script || "Your script is empty.";
+  let y=0, run=false, last=0, rq=0; const pt=$("#pt",el);
+  const step = now=>{ if(!run) return; const dt=(now-last)/1000; last=now; y += (+$("#psp",el).value)*dt; const max = pt.scrollHeight - el.querySelector(".pv").clientHeight*.5; if(y>=max){ y=max; run=false; $("#pp",el).innerHTML=icon("play")+" Start"; } pt.style.transform=`translateY(${-y}px)`; rq=requestAnimationFrame(step); };
+  $("#pp",el).onclick=()=>{ run=!run; $("#pp",el).innerHTML = run? icon("pause")+" Pause" : icon("play")+" Start"; if(run){ last=performance.now(); rq=requestAnimationFrame(step); } };
+  $("#prs",el).onclick=()=>{ y=0; pt.style.transform="translateY(0)"; };
+  $("#px",el).onclick=()=>{ run=false; cancelAnimationFrame(rq); el.remove(); };
+  try{ navigator.wakeLock?.request("screen").catch(()=>{}); }catch{}
+}
+
+/* ---------- Edit view ---------- */
+function newScene(o={}){ return Object.assign({ id:rid("s"), mediaId:null, dur:3, fit:"cover", kb:"in", trans:"fade", text:"", textAnim:"pop", textPos:"top", textSize:1, bg:"#1b2350", trimIn:0, visual:"", search:"" }, o); }
+function vEdit(){
+  const p=P();
+  $("#views").innerHTML = `<div class="view egrid">
+    <div class="card stack binwrap">
+      <div class="row" style="justify-content:space-between"><h3>Media</h3><button class="btn sm" id="e-up">${icon("upload")} Add files</button></div>
+      <div class="drop" id="e-drop">Drop images, video or audio here</div>
+      <div class="bin" id="bin"></div>
+      <p class="muted" style="font-size:12.5px">Tap an image or video to add it as a scene. Audio files become the voiceover first, then music. Find more on the Media tab.</p>
+    </div>
+    <div class="stage">
+      <div class="screen ${p.format}"><canvas id="pv"></canvas></div>
+      <div class="transport">
+        <button class="btn ghost sm" id="e-back" title="Back 2 s">${icon("back")}</button>
+        <button class="playbtn" id="playbtn" title="Play / pause (Space)">${icon("play")}</button>
+        <button class="btn ghost sm" id="e-fwd" title="Forward 2 s">${icon("fwd")}</button>
+        <span class="tc" id="tc">0:00.0 / 0:00.0</span>
+      </div>
+      <div class="row" style="justify-content:center">
+        <button class="btn sm" id="e-text">${icon("text")} Text scene</button>
+        <button class="btn sm" id="e-split">${icon("cut")} Split at playhead</button>
+        <button class="btn primary sm" id="e-export">${icon("download")} Export video</button>
+        <button class="btn sm" id="e-cloud">${icon("cloud")} Cloud render</button>
+      </div>
+    </div>
+    <div class="card stack insp" id="insp"></div>
+    <div class="timeline" id="timeline"></div>
+  </div>`;
+  const cv=$("#pv"); if(p.format==="short"){ cv.width=540; cv.height=960; } else { cv.width=960; cv.height=540; }
+  pv = {cv, ctx: cv.getContext("2d")};
+  $("#e-up").onclick=()=>$("#filepick").click();
+  const dz=$("#e-drop"); dz.onclick=()=>$("#filepick").click();
+  ["dragenter","dragover"].forEach(ev=>dz.addEventListener(ev,e=>{e.preventDefault(); dz.classList.add("over");}));
+  ["dragleave","drop"].forEach(ev=>dz.addEventListener(ev,e=>{e.preventDefault(); dz.classList.remove("over");}));
+  dz.addEventListener("drop", e=>addFiles([...e.dataTransfer.files]));
+  $("#playbtn").onclick=()=> S.playing? pause(): play();
+  $("#e-back").onclick=()=>seek(S.curT-2); $("#e-fwd").onclick=()=>seek(S.curT+2);
+  $("#e-text").onclick=()=>{ const s=newScene({text:"Did you know…", kb:"none", dur:2.5}); insertAfterSel(s); };
+  $("#e-split").onclick=splitAtPlayhead;
+  $("#e-export").onclick=exportDialog;
+  $("#e-cloud").onclick=cloudDialog;
+  renderBin(); renderTimeline(); renderInspector();
+  p.media.forEach(m=>getEl(m));
+  requestDraw();
+}
+function insertAfterSel(s){ const p=P(); const i = p.scenes.findIndex(x=>x.id===S.selScene); if(i<0) p.scenes.push(s); else p.scenes.splice(i+1,0,s); S.selScene=s.id; touch(); renderTimeline(); renderInspector(); seekToScene(s.id); }
+function seekToScene(id){ const p=P(); let acc=0; for(const s of p.scenes){ if(s.id===id){ seek(acc+.01); return; } acc+= +s.dur; } }
+function splitAtPlayhead(){ const p=P(); if(!p.scenes.length) return; const at=sceneAt(p,S.curT); if(at.local<.3 || at.s.dur-at.local<.3) return toast("Move the playhead further inside a scene to split it.", true);
+  const a=at.s, b=structuredClone(a); b.id=rid("s"); b.dur=+(a.dur-at.local).toFixed(2); b.trimIn=(+a.trimIn||0)+at.local; b.trans="cut"; b.text=""; a.dur=+at.local.toFixed(2);
+  p.scenes.splice(at.i+1,0,b); S.selScene=b.id; touch(); renderTimeline(); renderInspector(); requestDraw(); }
+function renderBin(){
+  const p=P(), el=$("#bin"); if(!el) return;
+  if(!p.media.length){ el.innerHTML=`<div class="muted" style="grid-column:1/-1;font-size:13px">No media yet.</div>`; return; }
+  el.innerHTML = p.media.map(m=>{ const u=mediaUrl(m); const local=isLocal(m);
+    const inner = m.type==="image"&&u ? `<img src="${esc(u)}" alt="" loading="lazy">` : m.type==="video"&&u ? `<video src="${esc(u)}#t=0.5" muted playsinline preload="metadata"></video>` : `<div class="ico">${icon(m.type==="audio"?"music":m.type==="video"?"film":"image")}<span>${m.type==="audio"?(P().audio.voice===m.id?"Voiceover":P().audio.music===m.id?"Music":"Audio"):"Stock clip"}</span></div>`;
+    const tag = !local ? `<span class="chip cloud tag">cloud</span>` : m.sessionOnly ? `<span class="chip tag">session</span>` : "";
+    return `<div class="mitem" data-m="${m.id}" title="${esc(m.name)}">${inner}${tag}<div class="cap">${esc(m.name)}</div></div>`; }).join("");
+  $$(".mitem",el).forEach(it=>it.onclick=()=>{ const m=mediaById(it.dataset.m); if(!m) return;
+    if(m.type==="audio"){ mediaMenu(m); return; }
+    const sel = p.scenes.find(s=>s.id===S.selScene);
+    if(sel && !sel.mediaId){ sel.mediaId=m.id; if(m.type==="video"&&m.dur) sel.dur=+Math.min(m.dur,8).toFixed(1); touch(); renderTimeline(); renderInspector(); requestDraw(); toast("Added to the selected scene"); return; }
+    const s=newScene({mediaId:m.id, dur: m.type==="video"&&m.dur? +Math.min(m.dur,8).toFixed(1) : (p.format==="short"?2.5:4), kb: m.type==="video"?"none":["in","out","pan","up"][p.scenes.length%4]}); insertAfterSel(s); });
+}
+function mediaMenu(m){
+  const p=P(); const md=modal(`<h3>${esc(m.name)}</h3><p class="muted" style="font-size:14px">Use this audio as:</p>
+    <div class="row"><button class="btn" data-a="voice">${icon("mic")} Voiceover</button><button class="btn" data-a="music">${icon("music")} Music</button><button class="btn danger" data-a="remove">${icon("trash")} Remove from project</button><button class="btn ghost" data-a="x">Cancel</button></div>`);
+  $$("[data-a]",md).forEach(b=>b.onclick=()=>{ const a=b.dataset.a; if(a==="voice"){ if(p.audio.music===m.id) p.audio.music=null; p.audio.voice=m.id; } if(a==="music"){ if(p.audio.voice===m.id) p.audio.voice=null; p.audio.music=m.id; } if(a==="remove"){ removeMedia(m); } md.remove(); touch(); if(S.view==="edit"){ renderBin(); renderTimeline(); } });
+}
+function removeMedia(m){ const p=P(); p.media=p.media.filter(x=>x.id!==m.id); p.scenes.forEach(s=>{ if(s.mediaId===m.id) s.mediaId=null; }); if(p.audio.voice===m.id) p.audio.voice=null; if(p.audio.music===m.id) p.audio.music=null; if(p.thumb.mediaId===m.id) p.thumb.mediaId=null; const r=RT.get(m.id); if(r?.el){ try{r.el.pause()}catch{} } RT.delete(m.id); touch(); }
+let sortable=null;
+function renderTimeline(){
+  const p=P(), el=$("#timeline"); if(!el) return; const T=totalDur(p);
+  const vw = el.clientWidth || 800; pxs = clamp((vw-40)/Math.max(T,8), 18, 140) * (S.zoom||1);
+  const W = Math.max(T*pxs+40, vw-24);
+  const step = pxs>70?1: pxs>35?2: pxs>18?5:10; let ticks=""; for(let t=0;t<=T+.01;t+=step) ticks+=`<span style="left:${t*pxs}px">${fmtT(t).replace(/\.\d$/,"")}</span>`;
+  const vm=mediaById(p.audio.voice), mm=mediaById(p.audio.music);
+  const capOn = p.captions.on && capWords(p).words.length;
+  el.innerHTML = `<div class="tl-head"><h3>Timeline</h3><span class="muted mono">${p.scenes.length} scenes · ${fmtT(T)}</span><span class="grow"></span>
+    <label class="row muted" style="font-size:12.5px">Zoom <input type="range" id="tlz" min="0.5" max="3" step="0.1" value="${S.zoom||1}" style="width:110px"></label>
+    <button class="btn sm ghost" id="tl-proj">Project settings</button></div>
+    <div class="tl-scroll" id="tls"><div class="tl-inner" style="width:${W}px">
+      <div class="ruler" id="ruler">${ticks}</div>
+      <div class="lane" id="lane">${p.scenes.map((s,i)=>{ const m=mediaById(s.mediaId); const u=m&&isLocal(m)?mediaUrl(m):null;
+        const bg = u && m.type==="image" ? `<div class="bgm" style="background-image:url('${esc(u)}')"></div>` : u && m.type==="video" ? `<div class="bgm"><video src="${esc(u)}#t=0.3" muted playsinline preload="metadata"></video></div>` : `<div class="bgm" style="background:linear-gradient(135deg,${esc(s.bg)},#05060c)"></div>`;
+        return `<div class="clip ${s.id===S.selScene?"sel":""}" data-s="${s.id}" style="width:${Math.max(28, s.dur*pxs-4)}px">${bg}<b>${esc(s.text || (m? m.name : s.visual || "Scene "+(i+1)))}</b><small>${(+s.dur).toFixed(1)}s${m&&!isLocal(m)?" · cloud":""}</small></div>`; }).join("") || `<div class="muted" style="font-size:13px;align-self:center">Add media or a text scene to start.</div>`}</div>
+      <div class="lane" style="min-height:0"><div class="alane voice ${vm?"on":""}" style="width:${vm? Math.max(60,(vm.dur||T)*pxs) : 220}px">${icon("mic").replace("<svg>",'<svg style="width:13px;height:13px;margin-right:6px">')}${vm? esc(vm.name) : "No voiceover"}</div></div>
+      <div class="lane" style="min-height:0"><div class="alane music ${mm?"on":""}" style="width:${mm? Math.max(60,T*pxs) : 220}px">${icon("music").replace("<svg>",'<svg style="width:13px;height:13px;margin-right:6px">')}${mm? esc(mm.name) : "No music"}</div></div>
+      <div class="lane" style="min-height:0"><div class="alane cap ${capOn?"on":""}" style="width:${capOn? Math.max(60,T*pxs) : 220}px">${capOn? "Captions from script · "+p.captions.style : p.captions.on? "Captions: write a script first" : "Captions off"}</div></div>
+      <div class="playhead" id="playhead"></div>
+    </div></div>`;
+  $("#tlz").oninput=e=>{ S.zoom=+e.target.value; renderTimeline(); };
+  $("#tl-proj").onclick=()=>{ S.selScene=null; renderTimeline(); renderInspector(); };
+  const ruler=$("#ruler"); const scrub = e=>{ const r=ruler.getBoundingClientRect(); seek((e.clientX-r.left)/pxs); };
+  ruler.addEventListener("pointerdown", e=>{ scrub(e); ruler.setPointerCapture(e.pointerId); const mv=ev=>scrub(ev); ruler.addEventListener("pointermove",mv); ruler.addEventListener("pointerup",()=>ruler.removeEventListener("pointermove",mv),{once:true}); });
+  $$(".clip").forEach(c=>c.addEventListener("click",()=>{ S.selScene=c.dataset.s; $$(".clip").forEach(x=>x.classList.toggle("sel",x===c)); renderInspector(); seekToScene(c.dataset.s); }));
+  if(sortable){ try{sortable.destroy()}catch{} sortable=null; }
+  if(window.Sortable && p.scenes.length>1) sortable = new Sortable($("#lane"), { animation:180, ghostClass:"ghost", direction:"horizontal", delay:120, delayOnTouchOnly:true, onEnd:ev=>{ if(ev.oldIndex===ev.newIndex) return; const [s]=p.scenes.splice(ev.oldIndex,1); p.scenes.splice(ev.newIndex,0,s); touch(); renderTimeline(); requestDraw(); } });
+  updateTimeUI();
+}
+function renderInspector(){
+  const p=P(), el=$("#insp"); if(!el) return; const s=p.scenes.find(x=>x.id===S.selScene);
+  if(!s){
+    const c=p.captions, a=p.audio;
+    el.innerHTML = `<h3>Project settings</h3>
+      <div class="field"><span>Format</span><div class="seg" id="i-fmt"><button data-f="short" aria-pressed="${p.format==="short"}">Short 9:16</button><button data-f="long" aria-pressed="${p.format==="long"}">Long 16:9</button></div></div>
+      <label class="row"><input type="checkbox" id="i-capon" ${c.on?"checked":""}> Captions from script</label>
+      <div class="grid2"><label class="field"><span>Style</span><select id="i-capst">${[["karaoke","Karaoke highlight"],["bold","Bold"],["clean","Clean box"]].map(([v,n])=>`<option value="${v}" ${c.style===v?"selected":""}>${n}</option>`).join("")}</select></label>
+      <label class="field"><span>Position</span><select id="i-cappos"><option value="lower" ${c.pos==="lower"?"selected":""}>Lower third</option><option value="middle" ${c.pos==="middle"?"selected":""}>Middle</option></select></label>
+      <label class="field"><span>Words at once</span><input type="number" id="i-wpc" min="1" max="10" value="${c.wpc}"></label>
+      <label class="field"><span>Offset (s)</span><input type="number" id="i-off" step="0.1" value="${c.offset}"></label></div>
+      <p class="muted" style="font-size:12.5px">Caption timing is spread across the voiceover length by word length. Nudge the offset if it runs early or late.</p>
+      <label class="field"><span>Voiceover volume</span><input type="range" id="i-vv" min="0" max="1.5" step="0.05" value="${a.voiceVol}"></label>
+      <label class="field"><span>Music volume</span><input type="range" id="i-mv" min="0" max="1" step="0.02" value="${a.musicVol}"></label>
+      <label class="row"><input type="checkbox" id="i-duck" ${a.duck?"checked":""}> Lower music while the voice plays</label>
+      <button class="btn sm" id="i-fit">Fit scenes to voiceover length</button>`;
+    $$("#i-fmt button").forEach(b=>b.onclick=()=>{ p.format=b.dataset.f; p.publish.type=p.format==="short"?"short":"video"; touch(); vEdit(); });
+    const on=(id,fn)=>$(id).addEventListener("input",e=>{ fn(e.target); touch(); capCache.key=""; requestDraw(); renderTimeline(); });
+    on("#i-capon",t=>c.on=t.checked); on("#i-capst",t=>c.style=t.value); on("#i-cappos",t=>c.pos=t.value); on("#i-wpc",t=>c.wpc=clamp(+t.value||3,1,10)); on("#i-off",t=>c.offset=+t.value||0);
+    $("#i-vv").oninput=e=>{a.voiceVol=+e.target.value; touch(); syncMedia(S.curT,S.playing);}; $("#i-mv").oninput=e=>{a.musicVol=+e.target.value; touch(); syncMedia(S.curT,S.playing);}; $("#i-duck").onchange=e=>{a.duck=e.target.checked; touch();};
+    $("#i-fit").onclick=()=>{ const vm=mediaById(a.voice); const ve=vm&&getEl(vm); const D=ve&&isFinite(ve.duration)&&ve.duration? ve.duration : null; if(!D) return toast("Add a voiceover file first (Edit → Add files).", true); const T=totalDur(p); if(!T) return; const k=D/T; p.scenes.forEach(x=>x.dur=+(x.dur*k).toFixed(2)); touch(); renderTimeline(); toast(`Scenes stretched to ${fmtT(D)}`); };
+    return;
+  }
+  const media = p.media.filter(m=>m.type!=="audio"); const m=mediaById(s.mediaId); const i=p.scenes.indexOf(s);
+  el.innerHTML = `<div class="row" style="justify-content:space-between"><h3>Scene ${i+1}</h3><button class="btn sm ghost" id="i-close">Done</button></div>
+    ${s.visual||s.search? `<div class="note"><b>Planned visual:</b> ${esc(s.visual)}${s.search?`<br><b>Search:</b> ${esc(s.search)} <button class="btn sm" id="i-find" style="margin-top:6px">${icon("search")} Find</button>`:""}</div>`:""}
+    <label class="field"><span>Media</span><select id="i-media"><option value="">None (color + text)</option>${media.map(x=>`<option value="${x.id}" ${x.id===s.mediaId?"selected":""}>${esc(x.name)}${isLocal(x)?"":" (cloud)"}</option>`).join("")}</select></label>
+    <label class="field"><span>Duration · ${(+s.dur).toFixed(1)}s</span><input type="range" id="i-dur" min="0.5" max="${p.format==="short"?15:60}" step="0.1" value="${s.dur}"></label>
+    <div class="grid2">
+      <label class="field"><span>Motion</span><select id="i-kb">${[["in","Zoom in"],["out","Zoom out"],["pan","Pan"],["up","Drift up"],["none","None"]].map(([v,n])=>`<option value="${v}" ${s.kb===v?"selected":""}>${n}</option>`).join("")}</select></label>
+      <label class="field"><span>Transition in</span><select id="i-tr">${[["fade","Fade"],["cut","Cut"],["slide","Slide"],["zoom","Zoom"],["wipe","Wipe"],["flash","Flash"]].map(([v,n])=>`<option value="${v}" ${s.trans===v?"selected":""}>${n}</option>`).join("")}</select></label>
+      <label class="field"><span>Fit</span><select id="i-fit2"><option value="cover" ${s.fit!=="contain"?"selected":""}>Fill frame</option><option value="contain" ${s.fit==="contain"?"selected":""}>Show whole</option></select></label>
+      <label class="field"><span>Background</span><input type="color" id="i-bg" value="${esc(s.bg)}" style="width:100%;height:38px;border:1px solid var(--line);border-radius:9px;background:var(--panel2)"></label>
+    </div>
+    ${m&&m.type==="video"?`<label class="field"><span>Start clip at (s)</span><input type="number" id="i-trim" min="0" step="0.1" value="${s.trimIn||0}"></label>`:""}
+    <label class="field"><span>On-screen text · wrap a word in *stars* to highlight</span><textarea id="i-text" rows="2">${esc(s.text)}</textarea></label>
+    <div class="grid2">
+      <label class="field"><span>Text animation</span><select id="i-ta">${[["pop","Pop"],["rise","Rise"],["fade","Fade"],["type","Typewriter"],["none","None"]].map(([v,n])=>`<option value="${v}" ${s.textAnim===v?"selected":""}>${n}</option>`).join("")}</select></label>
+      <label class="field"><span>Text position</span><select id="i-tp">${[["top","Top"],["center","Center"],["bottom","Bottom"]].map(([v,n])=>`<option value="${v}" ${s.textPos===v?"selected":""}>${n}</option>`).join("")}</select></label>
+    </div>
+    <label class="field"><span>Text size</span><input type="range" id="i-ts" min="0.6" max="1.6" step="0.05" value="${s.textSize||1}"></label>
+    <div class="row"><button class="btn sm" id="i-dup">${icon("copy")} Duplicate</button><button class="btn sm danger" id="i-del">${icon("trash")} Delete</button></div>`;
+  $("#i-close").onclick=()=>{ S.selScene=null; renderTimeline(); renderInspector(); };
+  const set=(id,key,conv,rerenderTL)=>$(id).addEventListener("input",e=>{ s[key]=conv?conv(e.target.value):e.target.value; touch(); requestDraw(); if(rerenderTL) renderTimelineDebounced(); if(key==="dur") el.querySelector("#i-dur").previousElementSibling.textContent=`Duration · ${(+s.dur).toFixed(1)}s`; });
+  set("#i-dur","dur",v=>+v,true); set("#i-kb","kb"); set("#i-tr","trans"); set("#i-fit2","fit"); set("#i-bg","bg"); set("#i-text","text",null,true); set("#i-ta","textAnim"); set("#i-tp","textPos"); set("#i-ts","textSize",v=>+v);
+  if($("#i-trim")) set("#i-trim","trimIn",v=>Math.max(0,+v||0));
+  $("#i-media").onchange=e=>{ s.mediaId=e.target.value||null; touch(); renderTimeline(); renderInspector(); requestDraw(); };
+  $("#i-dup").onclick=()=>{ const c=structuredClone(s); c.id=rid("s"); insertAfterSel(c); };
+  $("#i-del").onclick=()=>{ p.scenes.splice(i,1); S.selScene=p.scenes[Math.min(i,p.scenes.length-1)]?.id||null; touch(); renderTimeline(); renderInspector(); seek(S.curT); };
+  if($("#i-find")) $("#i-find").onclick=()=>{ S.mediaQuery=s.search; go("media"); };
+}
+let tlT=0; function renderTimelineDebounced(){ clearTimeout(tlT); tlT=setTimeout(renderTimeline,180); }
+document.addEventListener("keydown", e=>{ if(S.view!=="edit") return; if(/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName)) return; if(e.code==="Space"){ e.preventDefault(); S.playing?pause():play(); } if(e.key==="ArrowLeft") seek(S.curT-(e.shiftKey?1:.1)); if(e.key==="ArrowRight") seek(S.curT+(e.shiftKey?1:.1)); if(e.key==="s"&&!e.metaKey&&!e.ctrlKey) splitAtPlayhead(); });
+$("#filepick").addEventListener("change", e=>{ addFiles([...e.target.files]); e.target.value=""; });
+window.addEventListener("resize", ()=>{ if(S.view==="edit") renderTimelineDebounced(); });
+
+/* ---------- modal ---------- */
+function modal(html){ const m=document.createElement("div"); m.className="modal"; m.innerHTML=`<div class="card stack">${html}</div>`; m.addEventListener("click",e=>{ if(e.target===m && !m.dataset.lock) m.remove(); }); document.body.append(m); return m; }
+
+/* ---------- local export ---------- */
+function pickMime(){ const c=["video/mp4;codecs=avc1.42E01E,mp4a.40.2","video/mp4;codecs=avc1,mp4a","video/mp4","video/webm;codecs=vp9,opus","video/webm;codecs=vp8,opus","video/webm"]; return c.find(x=>window.MediaRecorder && MediaRecorder.isTypeSupported(x)) || ""; }
+function exportDialog(){
+  const p=P(); if(!p.scenes.length) return toast("Add at least one scene first.", true);
+  if(!window.MediaRecorder || !HTMLCanvasElement.prototype.captureStream) return toast("This browser can't record video. Try Chrome or Edge on a computer.", true);
+  const cloudOnly = p.scenes.filter(s=>{ const m=mediaById(s.mediaId); return m && !isLocal(m); }).length;
+  const narrow = window.innerWidth < 700; const mime=pickMime();
+  const md = modal(`<h3>Export video</h3>
+    <p class="muted" style="font-size:14px">The video records in real time (${fmtT(totalDur(p))}). Keep this tab open and visible until it finishes.</p>
+    ${cloudOnly?`<div class="note warn">${cloudOnly} scene(s) use stock clips that only exist in the cloud. They'll export as their background color. Use <b>Cloud render</b> for those, or download the clips and add them as files.</div>`:""}
+    <label class="field"><span>Quality</span><div class="seg" id="q"><button data-q="720" aria-pressed="${narrow}">720p</button><button data-q="1080" aria-pressed="${!narrow}">1080p</button></div></label>
+    <p class="mono muted">Format: ${esc(mime.split(";")[0]||"unknown")}${mime.includes("webm")?" · YouTube accepts WebM":""}</p>
+    <div class="prog" hidden id="xp"><i></i></div><p class="muted mono" id="xs"></p>
+    <div class="row" id="xa"><button class="btn primary" id="xgo">${icon("download")} Start export</button><button class="btn ghost" id="xc">Cancel</button></div>`);
+  let q = narrow?720:1080; $$("#q button",md).forEach(b=>b.onclick=()=>{ q=+b.dataset.q; $$("#q button",md).forEach(x=>x.setAttribute("aria-pressed",x===b)); });
+  let job=null; $("#xc",md).onclick=()=>{ if(job) job.cancel(); md.remove(); };
+  $("#xgo",md).onclick=async()=>{ md.dataset.lock="1"; $("#xgo",md).disabled=true; $("#xp",md).hidden=false; job = runExport(q, mime, (k,txt)=>{ $("#xp i",md).style.width=(k*100).toFixed(1)+"%"; $("#xs",md).textContent=txt; });
+    try{ const blob = await job.done; md.remove(); exportResult(blob, mime); }catch(e){ if(e!=="cancel") toast("Export failed: "+(e?.message||e), true); md.remove(); } };
+}
+function runExport(q, mime, onProg){
+  const p=P(); const short=p.format==="short"; const W = short? (q===1080?1080:720) : (q===1080?1920:1280); const H = short? (q===1080?1920:1280) : (q===1080?1080:720);
+  const cv=document.createElement("canvas"); cv.width=W; cv.height=H; const ctx=cv.getContext("2d");
+  let cancelled=false, rec=null, rq=0;
+  const done = (async()=>{
+    pause(); ensureAudio();
+    onProg(0,"Loading media…");
+    const els = p.media.map(m=>getEl(m)).filter(Boolean);
+    const t0=performance.now(); while(els.some(e=>!ready(e)) && performance.now()-t0<10000){ await new Promise(r=>setTimeout(r,200)); if(cancelled) throw "cancel"; }
+    [mediaById(p.audio.voice), mediaById(p.audio.music)].forEach(m=>m&&gainFor(m));
+    const stream = new MediaStream([...cv.captureStream(30).getVideoTracks(), ...(recDest? recDest.stream.getAudioTracks():[])]);
+    rec = new MediaRecorder(stream, mime? {mimeType:mime, videoBitsPerSecond: q===1080?9e6:5e6, audioBitsPerSecond:160000} : undefined);
+    const chunks=[]; rec.ondataavailable=e=>{ if(e.data&&e.data.size) chunks.push(e.data); };
+    const stopped = new Promise(r=>rec.onstop=r);
+    S.curT=0; syncMedia(0,false); drawFrame(ctx,W,H,0,false); await new Promise(r=>setTimeout(r,300));
+    const T=totalDur(p); rec.start(500); S.playing=true; const start=performance.now(); syncMedia(0,true);
+    await new Promise((res)=>{ const tick=now=>{ if(cancelled){ res(); return; } const t=(now-start)/1000; if(t>=T){ res(); return; } S.curT=t; syncMedia(t,true); drawFrame(ctx,W,H,t,false); if(pv) pv.ctx.drawImage(cv,0,0,pv.cv.width,pv.cv.height); updateTimeUI(); onProg(t/T, `Recording ${fmtT(t)} / ${fmtT(T)}`); rq=requestAnimationFrame(tick); }; rq=requestAnimationFrame(tick); });
+    S.playing=false; syncMedia(S.curT,false); drawFrame(ctx,W,H,T-.01,false); await new Promise(r=>setTimeout(r,120)); rec.stop(); await stopped;
+    if(cancelled) throw "cancel";
+    onProg(1,"Finishing…"); return new Blob(chunks, {type:(mime||"video/webm").split(";")[0]});
+  })();
+  return { done, cancel(){ cancelled=true; cancelAnimationFrame(rq); try{ rec&&rec.state!=="inactive"&&rec.stop(); }catch{} S.playing=false; syncMedia(S.curT,false); } };
+}
+async function exportResult(blob, mime){
+  const p=P(); const ext = (mime||"").includes("mp4")?"mp4":"webm"; const url=URL.createObjectURL(blob); const name=(p.name||"wondervault").replace(/[^\w\- ]+/g,"").trim().replace(/\s+/g,"-").slice(0,60)+"."+ext;
+  S.lastRender = {url, blob, name};
+  const md = modal(`<h3>Your video is ready</h3><video src="${url}" controls playsinline style="width:100%;max-height:50vh;border-radius:10px;background:#000"></video>
+    <p class="mono muted">${name} · ${(blob.size/1048576).toFixed(1)} MB</p>
+    <div class="row"><button class="btn primary" id="rs">${icon("download")} Save to device</button><button class="btn" id="rk">${icon("cloud")} Keep in project</button><button class="btn ghost" id="rx">Close</button></div>
+    <div class="note">To publish through Metricool the video needs a link it can download. Save it, upload it to Google Drive or Dropbox, and paste the share link on the Publish tab. Or upload it straight in <a href="https://studio.youtube.com/channel/${CHANNEL_ID}/videos/upload?d=ud" target="_blank" rel="noopener">YouTube Studio</a>.</div>`);
+  $("#rx",md).onclick=()=>md.remove();
+  $("#rs",md).onclick=()=>saveFile(name, blob);
+  $("#rk",md).onclick=async e=>{ if(caps.assets===undefined) caps.assets=await useCap("assets"); if(!caps.assets) return toast("Storing files isn't available in this view.", true); if(blob.size>20*1024*1024) return toast("This render is over 20 MB, so it can't be stored here. Save it to your device instead.", true);
+    await busy(e.currentTarget, async()=>{ const up=await caps.assets.upload(blob,{type:blob.type||"video/webm"}); const m={id:rid("m"), name:"Render · "+name, type:"video", assetId:up.id, addedAt:Date.now(), render:true}; P().media.push(m); touch(); toast("Stored in the project's media"); }); };
+  if(p.status==="editing"||p.status==="scripting"||p.status==="idea"){ p.status="ready"; touch(); }
+}
+
+/* ---------- cloud render (vidIQ compose) ---------- */
+function buildCompose(){
+  const p=P(); const scenes=[], overlays=[]; let t=0, skipped=0;
+  p.scenes.forEach(s=>{ const m=mediaById(s.mediaId); if(!m||!m.remoteUrl){ skipped++; return; }
+    const sc={source:m.remoteUrl, type:m.type==="image"?"image":"video", duration:+(+s.dur).toFixed(2)};
+    if(s.trans!=="cut" && scenes.length) sc.transitionIn={kind: s.trans==="wipe"||s.trans==="slide"?"wipe": s.trans==="flash"?"dip_to_black":"fade", duration:.4};
+    if(m.type==="image" && s.kb!=="none") sc.kenBurns = s.kb==="out"? {from:{scale:1.15,x:.5,y:.5},to:{scale:1,x:.5,y:.5}} : {from:{scale:1,x:.5,y:.5},to:{scale:1.15,x:.5,y:.5}};
+    if(s.fit==="contain") sc.layout="fit";
+    scenes.push(sc);
+    if(s.text?.trim()) overlays.push({kind:"text", text:s.text.replace(/\*/g,""), start:+t.toFixed(2), duration:+(+s.dur).toFixed(2), position:{x:.06, y: s.textPos==="center"?.42: s.textPos==="bottom"?.62:.12, width:.88, height:.16}, style:{color:"#FFFFFF", fontWeight:800, textAlign:"center"}});
+    t += +s.dur; });
+  const input = {format: p.format==="short"?"vertical":"landscape", scenes};
+  if(overlays.length) input.overlays = overlays.slice(0,50);
+  const vm=mediaById(p.audio.voice), mm=mediaById(p.audio.music);
+  if(vm?.remoteUrl) input.voiceover={audioUrl:vm.remoteUrl, volume:+p.audio.voiceVol};
+  if(mm?.remoteUrl) input.music={audioUrl:mm.remoteUrl, volume:+p.audio.musicVol, loop:true, ...(p.audio.duck&&vm?.remoteUrl?{duckTo:+p.audio.musicVol*.5, fadeMs:400}:{})};
+  return {input, total:t, skipped, cost: Math.max(2, Math.ceil(t/4)), hasLocalAudio: (vm&&!vm.remoteUrl)||(mm&&!mm.remoteUrl)};
+}
+function cloudDialog(){
+  const b=buildCompose(); const bal=credits();
+  const md=modal(`<h3>Cloud render with vidIQ</h3>
+    <p class="muted" style="font-size:14px">vidIQ renders the video on its servers from stock clips and AI voiceover or music found on the Media tab. Files you uploaded can't be sent there, so those scenes are left out. The finished link can go straight to Metricool.</p>
+    <dl class="kv"><dt>Scenes included</dt><dd>${b.input.scenes.length} (${b.skipped} skipped)</dd><dt>Length</dt><dd>${fmtT(b.total)}</dd><dt>Voiceover</dt><dd>${b.input.voiceover?"AI voiceover":"none"}</dd><dt>Music</dt><dd>${b.input.music?"AI music":"none"}</dd><dt>Cost</dt><dd>${b.cost} credits · balance ${bal??"unknown"}</dd></dl>
+    ${b.hasLocalAudio?`<div class="note warn">Your uploaded audio stays out of the cloud render.</div>`:""}
+    ${!b.input.scenes.length?`<div class="note warn">No scenes use stock clips yet. Search stock video on the Media tab and add clips to the timeline first.</div>`:""}
+    <p class="muted mono" id="cs"></p>
+    <div class="row"><button class="btn primary" id="cgo" ${!b.input.scenes.length||(bal!==null&&bal<b.cost)?"disabled":""}>${icon("cloud")} Render · ${b.cost} credits</button><button class="btn ghost" id="cx">Close</button></div>`);
+  $("#cx",md).onclick=()=>md.remove();
+  $("#cgo",md).onclick=e=>busy(e.currentTarget, async()=>{
+    md.dataset.lock="1"; const cs=$("#cs",md);
+    try{ cs.textContent="Submitting…"; const r=await mcp(VIDIQ,"vidiq_compose",b.input); const p0=parsePayload(r); const jid=p0?.mcpJobId||deepFindKey(p0,["mcpJobId"]); if(!jid) throw {message:"vidIQ didn't return a job id."};
+      const res = await pollJob(jid, st=>cs.textContent="Rendering… ("+(st||"in progress")+")");
+      const vurl = deepFindKey(res,["videoUrl","url"]); if(!vurl) throw {message:"Render finished but no video link came back."};
+      const p=P(); p.publish.videoUrl=vurl; p.publish.videoSource="vidIQ cloud render"; if(p.status!=="scheduled"&&p.status!=="published") p.status="ready"; touch();
+      cs.innerHTML=`Done. <a href="${esc(vurl)}" target="_blank" rel="noopener">Open video</a>. The link is filled in on the Publish tab.`; toast("Cloud render finished"); refreshBalance();
+    }catch(err){ cs.textContent = errText(err); } finally{ delete md.dataset.lock; } });
+}
+
+/* ---------- Media view ---------- */
+function vMedia(){
+  const p=P(); const q = S.mediaQuery || p.scenes.find(s=>s.search && !s.mediaId)?.search || p.name;
+  const searches=[...new Set(p.scenes.filter(s=>s.search).map(s=>s.search))].slice(0,12);
+  $("#views").innerHTML = `<div class="view stack" style="gap:14px">
+    <div class="card stack">
+      <div class="row" style="justify-content:space-between"><h2>Find media</h2><span id="bal" class="chip">vidIQ credits…</span></div>
+      <div class="row"><input type="text" id="mq" class="grow" value="${esc(q)}" placeholder="e.g. abandoned ship fog ocean"><button class="btn primary" id="mstock">${icon("search")} Stock video <span class="cost">1 cr</span></button><button class="btn ai" id="mask">${icon("spark")} Where to look</button></div>
+      ${searches.length?`<div class="row">${searches.map(s=>`<button class="chip" data-q="${esc(s)}" style="cursor:pointer">${esc(s)}</button>`).join("")}</div>`:""}
+    </div>
+    <div class="mgrid">
+      <div class="card stack"><h3>Stock video · vidIQ (Pexels)</h3><p class="muted" style="font-size:13px">Clips play in the cloud render. Credit the creator in your description; it's added automatically when you add a clip.</p><div class="stack" id="stockres"><p class="muted" style="font-size:13.5px">Search to see clips.</p></div></div>
+      <div class="card stack"><h3>Free & public-domain libraries</h3><p class="muted" style="font-size:13px">Opens a search for “<span id="mqs">${esc(q)}</span>” in a new tab. Download what you like and drop it into Edit. Check each file's license.</p><div class="libs" id="libs"></div><div class="out" id="askout"></div></div>
+      <div class="card stack"><h3>AI voiceover · vidIQ</h3><p class="muted" style="font-size:13px">Reads your script. Costs 14 credits per 1,000 characters (this script: <b>${Math.max(1,Math.ceil((speakText(p).length||1)/1000))*14}</b>).</p>
+        <div class="row"><select id="voice" class="grow"><option>Loading voices…</option></select></div>
+        <div class="row"><button class="btn" id="vgen" ${speakText(p)?"":"disabled"}>${icon("mic")} Generate voiceover</button></div><p class="muted mono" id="vst"></p>
+        <p class="muted" style="font-size:12.5px">Or record yourself with the teleprompter on the Script tab, then add the audio file in Edit.</p></div>
+      <div class="card stack"><h3>AI music · vidIQ</h3><textarea id="mprompt" rows="2">Cinematic mysterious ambient, instrumental, soft pulsing synths and low strings, slow tempo</textarea>
+        <div class="row"><label class="field" style="width:120px"><span>Length (s)</span><input type="number" id="mdur" min="10" max="180" value="${Math.round(clamp(totalDur(p)||60,10,180))}"></label></div>
+        <div class="row"><button class="btn" id="mgen">${icon("music")} Generate music <span class="cost">25 cr</span></button></div><p class="muted mono" id="mst"></p></div>
+      <div class="card stack"><div class="row" style="justify-content:space-between"><h3>This project's media</h3><button class="btn sm" id="mup">${icon("upload")} Add files</button></div><div class="bin" id="mymedia" style="grid-template-columns:repeat(auto-fill,minmax(90px,1fr))"></div></div>
+    </div></div>`;
+  const syncQ=()=>{ const v=$("#mq").value.trim(); S.mediaQuery=v; $("#mqs").textContent=v; renderLibs(v); };
+  $("#mq").addEventListener("input", syncQ); renderLibs(q);
+  $$("[data-q]").forEach(b=>b.onclick=()=>{ $("#mq").value=b.dataset.q; syncQ(); });
+  $("#mstock").onclick=e=>busy(e.currentTarget, ()=>stockSearch($("#mq").value.trim()));
+  $("#mask").onclick=e=>busy(e.currentTarget, askWhere);
+  $("#vgen").onclick=e=>busy(e.currentTarget, genVoice);
+  $("#mgen").onclick=e=>busy(e.currentTarget, genMusic);
+  $("#mup").onclick=()=>$("#filepick").click();
+  renderStock(); renderMyMedia(); renderBalance(); refreshBalance(); loadVoices();
+}
+function renderLibs(q){ const e=encodeURIComponent(q||""); $("#libs").innerHTML = LIBS.map(l=>`<a class="lib" href="${esc(l.u(e))}" target="_blank" rel="noopener"><b>${esc(l.n)}</b><small>${esc(l.d)}</small></a>`).join(""); }
+function renderBalance(){ const el=$("#bal"); if(!el) return; const b=S.balance; if(!b){ el.textContent="vidIQ credits…"; return; } if(b.error){ el.textContent="vidIQ: not connected"; el.title=b.error; return; } el.textContent=`vidIQ ${b.totalCredits} credits`; el.className="chip "+(b.totalCredits<5?"cloud":""); if(b.totalCredits<5 && b.renewableResetsAt) el.title="Refills "+new Date(b.renewableResetsAt).toLocaleDateString(); }
+function renderMyMedia(){ const el=$("#mymedia"); if(!el) return; const p=P(); el.innerHTML = p.media.length? p.media.map(m=>{ const u=isLocal(m)?mediaUrl(m):null; const inner = m.type==="image"&&u?`<img src="${esc(u)}" alt="" loading="lazy">`: m.type==="video"&&u?`<video src="${esc(u)}#t=0.5" muted playsinline preload="metadata"></video>`:`<div class="ico">${icon(m.type==="audio"?"music":"film")}</div>`; return `<div class="mitem" data-mm="${m.id}" title="${esc(m.name)}">${inner}${!isLocal(m)?'<span class="chip cloud tag">cloud</span>':""}<div class="cap">${esc(m.name)}</div></div>`; }).join("") : `<p class="muted" style="font-size:13px;grid-column:1/-1">Nothing yet.</p>`;
+  $$("[data-mm]",el).forEach(it=>it.onclick=()=>{ const m=mediaById(it.dataset.mm); if(!m) return; const md=modal(`<h3>${esc(m.name)}</h3>${m.credit?`<p class="muted">${esc(m.credit)}</p>`:""}${m.remoteUrl?`<p><a href="${esc(m.page||m.remoteUrl)}" target="_blank" rel="noopener">Open source ${icon("ext").replace("<svg>",'<svg style="width:13px;height:13px">')}</a></p>`:""}<div class="row"><button class="btn danger" id="rm">${icon("trash")} Remove</button><button class="btn ghost" id="cl">Close</button></div>`); $("#cl",md).onclick=()=>md.remove(); $("#rm",md).onclick=()=>{ removeMedia(m); md.remove(); renderMyMedia(); }; }); }
+async function stockSearch(q){
+  if(!q) return toast("Type what you're looking for.", true);
+  const p=P(); const el=$("#stockres"); el.innerHTML=`<div class="result shimmer"><div class="grow"><b>Searching…</b></div></div>`;
+  try{ const r = await mcp(VIDIQ,"vidiq_generate_broll",{query:q, orientation: p.format==="short"?"portrait":"landscape"}); const pl=parsePayload(r);
+    const found=[]; deepWalk(pl, x=>{ if(!x||typeof x!=="object"||Array.isArray(x)) return; const mp4 = Object.values(x).find(v=>typeof v==="string" && /^https:\/\/\S+\.mp4(\?|$)/i.test(v)) || (typeof x.videoUrl==="string"&&x.videoUrl) || (typeof x.url==="string"&&/mp4|video/i.test(x.url)&&x.url); if(mp4 && !found.find(f=>f.url===mp4)) found.push({url:mp4, credit: x.photographer||x.user?.name||x.author||x.credit||x.photographerName||"", page: x.pageUrl||x.sourceUrl||x.page||x.link||x.photographerUrl||"", dur: x.duration||x.durationSeconds||null, w:x.width, h:x.height, title: x.title||x.alt||q}); });
+    S.stock = found; if(!found.length){ el.innerHTML=`<p class="muted" style="font-size:13.5px">No clips came back.</p><pre class="mono" style="white-space:pre-wrap;max-height:160px;overflow:auto">${esc(textOf(r).slice(0,1200))}</pre>`; return; }
+    renderStock(); refreshBalance();
+  }catch(e){ el.innerHTML=`<div class="note warn">${esc(errText(e))}</div>`; }
+}
+function renderStock(){ const el=$("#stockres"); if(!el||!S.stock.length) return; const p=P();
+  el.innerHTML = S.stock.map((c,i)=>`<div class="result" style="animation-delay:${i*50}ms"><div class="grow"><b>${esc(c.title)}</b><span class="muted mono">${c.dur?Math.round(c.dur)+"s · ":""}${c.w&&c.h?c.w+"×"+c.h+" · ":""}${esc(c.credit||"Pexels")}</span></div>${c.page?`<a class="btn sm ghost" href="${esc(c.page)}" target="_blank" rel="noopener" title="Open source">${icon("ext")}</a>`:""}<a class="btn sm ghost" href="${esc(c.url)}" target="_blank" rel="noopener" title="Preview / download">${icon("play")}</a><button class="btn sm" data-add="${i}">${icon("plus")} Add</button></div>`).join("");
+  $$("[data-add]",el).forEach(b=>b.onclick=()=>{ const c=S.stock[+b.dataset.add]; const m={id:rid("m"), name:(c.title||"Stock clip").slice(0,60), type:"video", remoteUrl:c.url, page:c.page, credit:c.credit?("Video by "+c.credit+" on Pexels"):"Pexels", dur:c.dur, addedAt:Date.now()}; p.media.push(m);
+    const target = p.scenes.find(s=>s.search && !s.mediaId && (S.mediaQuery? s.search===S.mediaQuery : true)); if(target){ target.mediaId=m.id; } else p.scenes.push(newScene({mediaId:m.id, dur: c.dur? +Math.min(c.dur, p.format==="short"?4:8).toFixed(1) : 4, kb:"none"}));
+    if(m.credit && !p.publish.description.includes(m.credit)) p.publish.credits = [...new Set([...(p.publish.credits||[]), m.credit])];
+    touch(); renderMyMedia(); toast(target?"Added to the planned scene":"Added to the timeline (cloud render)"); }); }
+async function askWhere(){
+  const p=P(); const q=$("#mq").value.trim(); const names=LIBS.map(l=>l.n).join(", ");
+  const arr = await ai(`${CH_CTX}\n\nVideo: ${p.name}\nVisual needed: ${q}\nScript excerpt: ${speakText(p).slice(0,1500)}\n\nSuggest the 6 best places to find free, properly licensed visuals for this, choosing ONLY from: ${names}. For each give the exact search phrase to type there and why that source fits (public domain status, era, subject). Reply with only a JSON array of {"source":string,"query":string,"why":string}.`, {json:true, tier:"quick"});
+  const out=$("#askout"); if(!out) return; const list = Array.isArray(arr)?arr:[];
+  out.innerHTML = list.map((x,i)=>{ const lib=LIBS.find(l=>l.n.toLowerCase()===String(x.source).toLowerCase()) || LIBS.find(l=>String(x.source).toLowerCase().includes(l.n.split(" ")[0].toLowerCase())); const href = lib? lib.u(encodeURIComponent(x.query||q)) : null;
+    return `<div class="item" style="animation-delay:${i*40}ms"><div class="grow"><b>${esc(x.source)}</b> · <i>${esc(x.query)}</i><div class="muted" style="font-size:13px">${esc(x.why)}</div></div>${href?`<a class="btn sm" href="${esc(href)}" target="_blank" rel="noopener">${icon("ext")} Open</a>`:""}</div>`; }).join("") || `<p class="muted">No suggestions came back.</p>`;
+}
+async function loadVoices(){ const sel=$("#voice"); if(!sel) return;
+  if(!S.voices){ try{ const r=await mcp(VIDIQ,"vidiq_voiceover_list_voices",{}); const pl=parsePayload(r); const v=[]; deepWalk(pl,x=>{ if(x&&typeof x==="object"&&!Array.isArray(x)){ const id=x.voiceId||x.id; if(typeof id==="string" && (x.name||x.description) && !v.find(y=>y.id===id)) v.push({id, name:x.name||id, desc:x.description||x.category||"", preview:x.previewUrl||x.preview_url||""}); } }); S.voices=v; }
+    catch(e){ sel.innerHTML=`<option>${esc(errText(e))}</option>`; sel.disabled=true; return; } }
+  sel.innerHTML = S.voices.length? S.voices.map(v=>`<option value="${esc(v.id)}">${esc(v.name)}${v.desc?" · "+esc(v.desc).slice(0,50):""}</option>`).join("") : `<option>No voices returned</option>`;
+}
+async function genVoice(){
+  const p=P(); const voiceId=$("#voice").value; const text=speakText(p).slice(0,5000); const st=$("#vst");
+  if(!voiceId||!S.voices?.length) return toast("Pick a voice first.", true);
+  const cost=Math.ceil(text.length/1000)*14; if(credits()!==null && credits()<cost){ st.textContent=`Needs ${cost} credits, you have ${credits()}.`; return; }
+  try{ st.textContent="Submitting…"; const r=await mcp(VIDIQ,"vidiq_voiceover_generate",{script:text, voiceId}); const jid=deepFindKey(parsePayload(r),["mcpJobId"]); if(!jid) throw {message:"No job id came back."};
+    const res=await pollJob(jid, s=>st.textContent="Generating… "+(s||"")); const url=deepFindKey(res,["audioUrl","url"]); if(!url) throw {message:"Finished, but no audio link came back."};
+    const m={id:rid("m"), name:"AI voiceover", type:"audio", remoteUrl:url, addedAt:Date.now(), dur: res?.result?.durationSeconds||res?.durationSeconds||null}; p.media.push(m); p.audio.voice=m.id; touch(); renderMyMedia(); refreshBalance();
+    st.innerHTML=`Done. Used in cloud renders. <a href="${esc(url)}" target="_blank" rel="noopener">Download the MP3</a> and add it in Edit to use it in browser exports too.`;
+  }catch(e){ st.textContent=errText(e); }
+}
+async function genMusic(){
+  const p=P(); const st=$("#mst"); const prompt=$("#mprompt").value.trim(); const dur=clamp(+$("#mdur").value||30,10,180);
+  if(credits()!==null && credits()<25){ st.textContent=`Needs 25 credits, you have ${credits()}.`; return; }
+  try{ st.textContent="Submitting…"; const r=await mcp(VIDIQ,"vidiq_generate_music",{prompt, durationSeconds:dur}); const jid=deepFindKey(parsePayload(r),["mcpJobId"]); if(!jid) throw {message:"No job id came back."};
+    const res=await pollJob(jid, s=>st.textContent="Composing… "+(s||"")); const url=deepFindKey(res,["audioUrl","downloadUrl","url"]); if(!url) throw {message:"Finished, but no audio link came back."};
+    const m={id:rid("m"), name:"AI music", type:"audio", remoteUrl:url, addedAt:Date.now()}; p.media.push(m); p.audio.music=m.id; touch(); renderMyMedia(); refreshBalance();
+    st.innerHTML=`Done. <a href="${esc(url)}" target="_blank" rel="noopener">Download the WAV</a> to use it in browser exports too.`;
+  }catch(e){ st.textContent=errText(e); }
+}
+
+/* ---------- Thumbnail view ---------- */
+function vThumb(){
+  const p=P(); const th=p.thumb; if(!th.line1) th.line1 = (p.publish.title||p.name).split(" ").slice(0,3).join(" ").toUpperCase();
+  const imgs = p.media.filter(m=>m.type==="image" && isLocal(m));
+  $("#views").innerHTML = `<div class="view sgrid">
+    <div class="stack"><div class="screen long" style="border-radius:14px"><canvas id="tcv" width="1280" height="720"></canvas></div>
+      <div class="row"><button class="btn primary" id="tsave">${icon("download")} Save PNG</button><button class="btn" id="tframe">${icon("film")} Use current video frame</button></div>
+      <p class="muted" style="font-size:13px">Upload the PNG in YouTube Studio under the video's details. Custom thumbnails need a verified channel.</p></div>
+    <div class="card stack">
+      <h3>Thumbnail</h3>
+      <label class="field"><span>Background image</span><select id="tbg"><option value="">Dark gradient</option>${imgs.map(m=>`<option value="${m.id}" ${m.id===th.mediaId?"selected":""}>${esc(m.name)}</option>`).join("")}<option value="__frame" ${th.mediaId==="__frame"?"selected":""}>Video frame</option></select></label>
+      <label class="field"><span>Big text (2–4 words works best)</span><input type="text" id="tl1" value="${esc(th.line1)}"></label>
+      <label class="field"><span>Highlight line</span><input type="text" id="tl2" value="${esc(th.line2)}" placeholder="e.g. NO ONE ABOARD"></label>
+      <div class="grid2" style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+        <label class="field"><span>Highlight color</span><input type="color" id="tcol" value="${esc(th.color)}" style="width:100%;height:38px;border:1px solid var(--line);border-radius:9px;background:var(--panel2)"></label>
+        <label class="field"><span>Text side</span><select id="tside"><option value="left" ${th.side==="left"?"selected":""}>Left</option><option value="right" ${th.side==="right"?"selected":""}>Right</option><option value="center" ${th.side==="center"?"selected":""}>Center</option></select></label></div>
+      <label class="field"><span>Darken</span><input type="range" id="tdark" min="0" max="0.85" step="0.05" value="${th.dark}"></label>
+      <button class="btn ai" id="tai">${icon("spark")} Suggest thumbnail text</button><div class="out" id="tout"></div>
+    </div></div>`;
+  const cv=$("#tcv"), ctx=cv.getContext("2d");
+  const draw=()=>{ const W=1280,H=720; ctx.fillStyle="#070915"; ctx.fillRect(0,0,W,H);
+    let src=null; if(th.mediaId==="__frame" && S.frame) src=S.frame; else { const m=mediaById(th.mediaId); const el=m&&getEl(m); if(el&&ready(el)) src=el; else if(el) el.addEventListener("load",draw,{once:true}); }
+    if(src) drawMedia(ctx,src,W,H,"cover","none",0); else { const g=ctx.createRadialGradient(W*.7,H*.4,40,W*.7,H*.4,W*.8); g.addColorStop(0,"#2a3474"); g.addColorStop(1,"#05060c"); ctx.fillStyle=g; ctx.fillRect(0,0,W,H); }
+    const side=th.side; const gx = ctx.createLinearGradient(side==="right"?W:0,0,side==="right"?0:W,0); gx.addColorStop(0,`rgba(0,0,0,${th.dark+.25})`); gx.addColorStop(.75,`rgba(0,0,0,${th.dark*.4})`); gx.addColorStop(1,"rgba(0,0,0,0)"); ctx.fillStyle = side==="center"? `rgba(0,0,0,${th.dark})` : gx; ctx.fillRect(0,0,W,H);
+    ctx.textBaseline="alphabetic"; ctx.lineJoin="round"; const x = side==="left"?70: side==="right"?W-70: W/2; ctx.textAlign = side==="left"?"left": side==="right"?"right":"center";
+    const fit=(txt,max,size)=>{ let s=size; ctx.font=`800 ${s}px ${FONT}`; while(ctx.measureText(txt).width>max && s>40){ s-=4; ctx.font=`800 ${s}px ${FONT}`; } return s; };
+    const maxW = side==="center"? W-140 : W*.62;
+    const s1=fit(th.line1||"",maxW,150); ctx.font=`800 ${s1}px ${FONT}`; ctx.lineWidth=s1*.14; ctx.strokeStyle="#000"; const y1 = th.line2? H*.5 : H*.58; ctx.strokeText(th.line1||"",x,y1); ctx.fillStyle="#fff"; ctx.fillText(th.line1||"",x,y1);
+    if(th.line2){ const s2=fit(th.line2,maxW,120); ctx.font=`800 ${s2}px ${FONT}`; const tw=ctx.measureText(th.line2).width; const bx = side==="left"? x-18 : side==="right"? x-tw-18 : x-tw/2-18; ctx.fillStyle=th.color; ctx.save(); ctx.translate(bx, y1+30); ctx.rotate(-.02); roundRect(ctx,0,0,tw+36,s2*1.15,14); ctx.fill(); ctx.restore(); ctx.fillStyle="#111"; ctx.fillText(th.line2, x, y1+30+s2*.92); }
+    ctx.font=`600 26px ${FONT}`; ctx.textAlign="right"; ctx.fillStyle="rgba(255,255,255,.8)"; ctx.fillText("WONDERVAULT", W-36, H-34); };
+  const on=(id,key,conv)=>$(id).addEventListener("input",e=>{ th[key]=conv?conv(e.target.value):e.target.value; touch(); draw(); });
+  on("#tl1","line1"); on("#tl2","line2"); on("#tcol","color"); on("#tside","side"); on("#tdark","dark",v=>+v); on("#tbg","mediaId",v=>v||null);
+  $("#tframe").onclick=()=>{ if(!p.scenes.length) return toast("Add scenes on the Edit tab first.", true); const c=document.createElement("canvas"); const short=p.format==="short"; c.width=short?1080:1280; c.height=short?1920:720; drawFrame(c.getContext("2d"),c.width,c.height,S.curT,false); S.frame=c; th.mediaId="__frame"; $("#tbg").value="__frame"; touch(); draw(); toast("Using the frame at "+fmtT(S.curT)+". Move the playhead in Edit to pick another."); };
+  $("#tsave").onclick=()=>{ cv.toBlob(b=>saveFile((p.name||"thumbnail").replace(/[^\w\- ]+/g,"").trim().replace(/\s+/g,"-").slice(0,50)+"-thumbnail.png", b),"image/png"); };
+  $("#tai").onclick=e=>busy(e.currentTarget, async()=>{ const arr=await ai(`${CH_CTX}\n\nVideo title: ${p.publish.title||p.name}\nHook: ${p.hook}\n\nSuggest 5 YouTube thumbnail text pairs. Big line max 3 words, highlight line max 3 words, both uppercase, adding curiosity the title doesn't already give. Reply with only a JSON array of {"line1":string,"line2":string}.`,{json:true,tier:"quick"}); const out=$("#tout"); (Array.isArray(arr)?arr:[]).forEach((x,i)=>{ const d=document.createElement("div"); d.className="item"; d.style.animationDelay=i*40+"ms"; d.innerHTML=`<div class="grow"><b>${esc(x.line1)}</b> · <span style="color:var(--accent)">${esc(x.line2)}</span></div><button class="btn sm">Use</button>`; d.querySelector("button").onclick=()=>{ th.line1=x.line1; th.line2=x.line2; $("#tl1").value=x.line1; $("#tl2").value=x.line2; touch(); draw(); }; out.prepend(d); }); });
+  if(document.fonts?.ready) document.fonts.ready.then(draw); draw();
+}
+
+/* ---------- Publish view ---------- */
+function nextSlotDefault(){ const d=new Date(Date.now()+ 2*3600e3); const tk=new Date(d.toLocaleString("en-US",{timeZone:TZ})); tk.setMinutes(0,0,0); tk.setHours(tk.getHours()+1); const pad=n=>String(n).padStart(2,"0"); return `${tk.getFullYear()}-${pad(tk.getMonth()+1)}-${pad(tk.getDate())}T${pad(tk.getHours())}:00`; }
+function vPublish(){
+  const p=P(), pb=p.publish; if(!pb.when) pb.when=nextSlotDefault(); if(!pb.title) pb.title=p.name;
+  const fullDesc = descWithCredits(p);
+  $("#views").innerHTML = `<div class="view pubgrid">
+    <div class="stack">
+      <div class="card stack">
+        <div class="row" style="justify-content:space-between"><h2>Publish to YouTube</h2><span class="chip" id="mc-status">Checking Metricool…</span></div>
+        <div class="field"><span>Video type</span><div class="seg" id="pb-type"><button data-t="short" aria-pressed="${pb.type==="short"}">Short</button><button data-t="video" aria-pressed="${pb.type==="video"}">Video</button></div></div>
+        <label class="field"><span>Title</span><input type="text" id="pb-title" maxlength="100" value="${esc(pb.title)}"><div class="count" id="c-title"></div></label>
+        <div class="row"><button class="btn ai sm" id="pb-titles">${icon("spark")} Title ideas</button><button class="btn sm" id="pb-score">Score title <span class="cost">5 cr</span></button><span class="muted mono" id="pb-scoreout"></span></div>
+        <div class="out" id="pb-tout"></div>
+        <label class="field"><span>Description</span><textarea id="pb-desc" rows="8" maxlength="5000">${esc(pb.description)}</textarea><div class="count" id="c-desc"></div></label>
+        ${pb.credits?.length?`<div class="note"><b>Credits added at the end:</b> ${esc(pb.credits.join("; "))}</div>`:""}
+        <div class="field"><span>Tags · press Enter to add</span><div class="tags" id="pb-tags"></div><div class="count" id="c-tags"></div></div>
+        <div class="row"><button class="btn ai sm" id="pb-meta">${icon("spark")} Write description, tags & chapters</button></div>
+      </div>
+      <div class="card stack">
+        <h3>Video file</h3>
+        <label class="field"><span>Public video link (vidIQ cloud render, Google Drive or Dropbox share link)</span><input type="url" id="pb-url" value="${esc(pb.videoUrl)}" placeholder="https://…"></label>
+        ${pb.videoSource?`<p class="muted mono">From: ${esc(pb.videoSource)}</p>`:""}
+        <div class="note">Metricool downloads the video from this link. A browser export lives on your device, so upload it to Google Drive or Dropbox first and paste the share link. Google Drive links work only if Drive is linked in your Metricool account.</div>
+        <div class="row"><a class="btn sm" href="https://studio.youtube.com/channel/${CHANNEL_ID}/videos/upload?d=ud" target="_blank" rel="noopener">${icon("ext")} Upload in YouTube Studio instead</a>${S.lastRender?`<button class="btn sm" id="pb-dl">${icon("download")} Save last export</button>`:""}</div>
+      </div>
+    </div>
+    <div class="stack">
+      <div class="card stack">
+        <h3>Settings</h3>
+        <div class="grid2" style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+          <label class="field"><span>Privacy</span><select id="pb-priv">${["public","unlisted","private"].map(x=>`<option ${pb.privacy===x?"selected":""}>${x}</option>`).join("")}</select></label>
+          <label class="field"><span>Category</span><select id="pb-cat">${["EDUCATION","SCIENCE_TECHNOLOGY","ENTERTAINMENT","PEOPLE_BLOGS","FILM_ANIMATION","TRAVEL_EVENTS","NEWS_POLITICS"].map(x=>`<option value="${x}" ${pb.category===x?"selected":""}>${x.replace("_"," & ").toLowerCase().replace(/^\w/,c=>c.toUpperCase())}</option>`).join("")}</select></label>
+        </div>
+        <div class="field"><span>Made for kids? (required by YouTube)</span><div class="seg" id="pb-kids"><button data-k="no" aria-pressed="${pb.madeForKids===false}">No</button><button data-k="yes" aria-pressed="${pb.madeForKids===true}">Yes</button></div></div>
+        <label class="row"><input type="checkbox" id="pb-ai" ${pb.ai?"checked":""}> Contains realistic AI-generated or altered content</label>
+        <label class="row"><input type="checkbox" id="pb-notify" ${pb.notify!==false?"checked":""}> Notify subscribers</label>
+        <label class="row"><input type="checkbox" id="pb-draft" ${pb.draft?"checked":""}> Save as a draft in Metricool (don't publish yet)</label>
+      </div>
+      <div class="card stack">
+        <h3>When · Tashkent time</h3>
+        <input type="datetime-local" id="pb-when" value="${esc(pb.when)}">
+        <div class="row"><button class="btn sm" id="pb-best">Best times this week</button></div><div class="out" id="pb-slots"></div>
+      </div>
+      <div class="card stack" id="pb-review"></div>
+      ${pb.history?.length?`<div class="card stack"><h3>Scheduled</h3>${pb.history.map(h=>`<div class="result"><div class="grow"><b>${esc(h.title)}</b><span class="muted mono">${esc(h.when)} · ${h.draft?"draft":"scheduled"}</span></div>${h.url?`<a class="btn sm" href="${esc(h.url)}" target="_blank" rel="noopener">${icon("ext")} Metricool</a>`:""}</div>`).join("")}</div>`:""}
+    </div></div>`;
+  const cnt=()=>{ const t=$("#c-title"); t.textContent=`${pb.title.length}/100`; t.classList.toggle("over",pb.title.length>100); const d=$("#c-desc"); const n=descWithCredits(p).length; d.textContent=`${n}/5000`; d.classList.toggle("over",n>5000); const tl=pb.tags.join(",").length; $("#c-tags").textContent=`${tl}/500 characters`; $("#c-tags").classList.toggle("over",tl>500); };
+  const upd=(id,key,conv)=>$(id).addEventListener("input",e=>{ pb[key]=conv?conv(e.target):e.target.value; touch(); cnt(); S.pubConfirm=false; renderReview(); });
+  upd("#pb-title","title"); upd("#pb-desc","description"); upd("#pb-url","videoUrl",t=>t.value.trim()); upd("#pb-priv","privacy"); upd("#pb-cat","category"); upd("#pb-when","when");
+  upd("#pb-ai","ai",t=>t.checked); upd("#pb-notify","notify",t=>t.checked); upd("#pb-draft","draft",t=>t.checked);
+  $$("#pb-type button").forEach(b=>b.onclick=()=>{ pb.type=b.dataset.t; $$("#pb-type button").forEach(x=>x.setAttribute("aria-pressed",x===b)); touch(); renderReview(); });
+  $$("#pb-kids button").forEach(b=>b.onclick=()=>{ pb.madeForKids = b.dataset.k==="yes"; $$("#pb-kids button").forEach(x=>x.setAttribute("aria-pressed",x===b)); touch(); renderReview(); });
+  renderTags(cnt); cnt();
+  $("#pb-titles").onclick=e=>busy(e.currentTarget, async()=>{ const arr=await ai(`${CH_CTX}\n\nVideo: ${p.name}\nFormat: ${pb.type}\nHook: ${p.hook}\nScript: ${speakText(p).slice(0,2500)}\n\nWrite 8 YouTube titles under 70 characters. Mix curiosity-gap, number, and question styles. Honest to the content. Reply with only a JSON array of {"title":string,"why":string}.`,{json:true,tier:"quick"}); const out=$("#pb-tout"); out.innerHTML=(Array.isArray(arr)?arr:[]).map((x,i)=>`<div class="item" style="animation-delay:${i*35}ms"><div class="grow"><b>${esc(x.title)}</b><div class="muted" style="font-size:12.5px">${esc(x.why)}</div></div><button class="btn sm" data-t="${esc(x.title)}">Use</button></div>`).join(""); $$("[data-t]",out).forEach(b=>b.onclick=()=>{ pb.title=b.dataset.t.slice(0,100); $("#pb-title").value=pb.title; touch(); cnt(); renderReview(); }); });
+  $("#pb-score").onclick=e=>busy(e.currentTarget, async()=>{ const o=$("#pb-scoreout"); try{ const r=await mcp(VIDIQ,"vidiq_score_title",{title:pb.title, type:pb.type==="short"?"short":"long", channelId:CHANNEL_ID}); const pl=parsePayload(r); const sc = pl?.score ?? deepFindKey(pl,["score"]) ?? textOf(r).match(/\b(\d{1,3})\b/)?.[1]; o.textContent = sc!=null? `Score ${sc}/100` : textOf(r).slice(0,120); refreshBalance(); }catch(err){ o.textContent=errText(err); } });
+  $("#pb-meta").onclick=e=>busy(e.currentTarget, async()=>{ const obj=await ai(`${CH_CTX}\n\nTitle: ${pb.title}\nFormat: ${pb.type}\nScript:\n${p.script.slice(0,6000)}\n\nWrite: (1) a YouTube description: 2-line hook paragraph, then a short summary, ${pb.type==="video"?"then chapters as 'M:SS Title' lines starting at 0:00 estimated from the script structure (mark them as estimates for the creator to check), ":""}then 3 relevant hashtags; (2) 12-15 tags, lowercase, total under 450 characters. Reply with only JSON {"description":string,"tags":[string]}.`,{json:true}); if(obj?.description){ pb.description=obj.description; $("#pb-desc").value=pb.description; } if(Array.isArray(obj?.tags)){ pb.tags=[...new Set(obj.tags.map(t=>String(t).trim()).filter(Boolean))]; renderTags(cnt); } touch(); cnt(); renderReview(); toast("Description and tags written. Check chapter times against your final cut."); });
+  $("#pb-best").onclick=e=>busy(e.currentTarget, bestTimes);
+  if($("#pb-dl")) $("#pb-dl").onclick=()=>saveFile(S.lastRender.name, S.lastRender.blob);
+  renderReview(); checkMetricool();
+}
+function descWithCredits(p){ const pb=p.publish; const cr = pb.credits?.length ? "\n\nFootage: " + pb.credits.join("; ") : ""; return (pb.description||"") + (pb.description.includes("Footage: ")? "" : cr); }
+function renderTags(cnt){ const p=P(), pb=p.publish, el=$("#pb-tags"); el.innerHTML = pb.tags.map((t,i)=>`<span class="tagx">${esc(t)}<button data-x="${i}" aria-label="Remove ${esc(t)}">×</button></span>`).join("") + `<input type="text" id="pb-tagin" placeholder="${pb.tags.length?"":"mystery, facts…"}">`;
+  $$("[data-x]",el).forEach(b=>b.onclick=()=>{ pb.tags.splice(+b.dataset.x,1); touch(); renderTags(cnt); cnt(); });
+  const inp=$("#pb-tagin"); inp.addEventListener("keydown",e=>{ if((e.key==="Enter"||e.key===",") && inp.value.trim()){ e.preventDefault(); inp.value.split(",").map(s=>s.trim()).filter(Boolean).forEach(t=>{ if(!pb.tags.includes(t)) pb.tags.push(t); }); inp.value=""; touch(); renderTags(cnt); cnt(); $("#pb-tagin").focus(); } else if(e.key==="Backspace" && !inp.value && pb.tags.length){ pb.tags.pop(); touch(); renderTags(cnt); cnt(); $("#pb-tagin").focus(); } }); }
+async function checkMetricool(){
+  const el=$("#mc-status"); if(!el) return;
+  try{ if(!S.brand){ const r=await mcp(METRICOOL,"getBrandSettings",{}); const pl=parsePayload(r); const brands=Array.isArray(pl?.data)?pl.data:[]; S.brand = brands.find(b=>b?.networksData?.youtubeData) || brands[0] || {none:true}; }
+    if(S.brand?.networksData?.youtubeData){ el.textContent="YouTube linked in Metricool"; el.className="chip st-ready"; el.title="Channel "+S.brand.networksData.youtubeData; }
+    else { el.textContent="YouTube not linked in Metricool"; el.className="chip cloud"; }
+  }catch(e){ el.textContent="Metricool unavailable"; el.className="chip cloud"; el.title=errText(e); S.brandErr=errText(e); }
+  renderReview();
+}
+function pubProblems(){ const p=P(), pb=p.publish, out=[];
+  if(!pb.title.trim()) out.push("Add a title."); if(pb.title.length>100) out.push("Title is over 100 characters.");
+  if(!/^https:\/\//i.test(pb.videoUrl||"")) out.push("Add a public https video link.");
+  if(pb.madeForKids===null||pb.madeForKids===undefined) out.push("Answer “Made for kids?”.");
+  const when = new Date(pb.when+":00"+TZ_OFF); if(!pb.when || isNaN(when)) out.push("Pick a date and time."); else if(when.getTime() < Date.now()+5*60e3) out.push("Pick a time at least 5 minutes from now.");
+  if(descWithCredits(p).length>5000) out.push("Description is over 5,000 characters.");
+  if(!S.brand?.networksData?.youtubeData) out.push(S.brandErr? "Metricool isn't reachable: "+S.brandErr : "Link your YouTube channel in Metricool first.");
+  return out; }
+function renderReview(){
+  const el=$("#pb-review"); if(!el) return; const p=P(), pb=p.publish; const probs=pubProblems();
+  if(!S.pubConfirm){ el.className="card stack"; el.innerHTML = `<h3>Review</h3>${probs.length? `<div class="out">${probs.map(x=>`<div class="item"><span class="risk medium">todo</span><div class="grow">${esc(x)}</div></div>`).join("")}</div>` : `<div class="note ok">Everything needed is filled in.</div>`}<button class="btn primary" id="pb-go" ${probs.length?"disabled":""}>${icon("send")} Review & schedule</button>`;
+    $("#pb-go").onclick=()=>{ S.pubConfirm=true; renderReview(); }; return; }
+  el.className="card stack confirm";
+  el.innerHTML = `<h3>Confirm</h3><dl class="kv"><dt>Where</dt><dd>YouTube via Metricool${pb.draft?" (draft)":""}</dd><dt>Type</dt><dd>${pb.type==="short"?"Short":"Video"} · ${pb.privacy}</dd><dt>Title</dt><dd>${esc(pb.title)}</dd><dt>When</dt><dd>${esc(pb.when.replace("T"," "))} Tashkent</dd><dt>Video</dt><dd class="mono">${esc(pb.videoUrl.slice(0,80))}${pb.videoUrl.length>80?"…":""}</dd><dt>Kids</dt><dd>${pb.madeForKids?"Made for kids":"Not made for kids"}</dd><dt>Tags</dt><dd>${pb.tags.length}</dd></dl>
+    <p class="muted" style="font-size:13px">${pb.draft? "This saves a draft in Metricool. Nothing goes to YouTube until you approve it there." : "Metricool will upload and publish this to your channel at the time above."}</p>
+    <div class="row"><button class="btn primary" id="pb-confirm">${icon("send")} ${pb.draft?"Save draft":"Schedule on YouTube"}</button><button class="btn ghost" id="pb-cancel">Back</button></div><p class="muted mono" id="pb-res"></p>`;
+  $("#pb-cancel").onclick=()=>{ S.pubConfirm=false; renderReview(); };
+  $("#pb-confirm").onclick=e=>busy(e.currentTarget, schedule);
+}
+async function schedule(){
+  const p=P(), pb=p.publish; const res=$("#pb-res"); if(pubProblems().length){ S.pubConfirm=false; renderReview(); return; }
+  const date = pb.when+":00"+TZ_OFF;
+  const yt = {title:pb.title, type:pb.type, privacy:pb.privacy, tags:pb.tags, category:pb.category, madeForKids:!!pb.madeForKids, isAiGeneratedContent:!!pb.ai};
+  if(pb.notify===false) yt.notifySubscribers=false;
+  const info = {autoPublish:true, descendants:[], draft:!!pb.draft, firstCommentText:"", hasNotReadNotes:false, media:[pb.videoUrl], mediaAltText:[], providers:[{network:"youtube"}], publicationDate:{dateTime:pb.when+":00", timezone:TZ}, shortener:false, smartLinkData:{ids:[]}, text:descWithCredits(p)||pb.title, youtubeData:yt};
+  res.textContent="Sending to Metricool…";
+  try{ const r=await mcp(METRICOOL,"createScheduledPost",{blogId:String(S.brand.id), date, info:JSON.stringify(info)}); const pl=parsePayload(r); const url=deepFindKey(pl,["plannerUrl"]);
+    pb.history=[{title:pb.title, when:pb.when.replace("T"," "), draft:!!pb.draft, url:url||"", at:Date.now()}, ...(pb.history||[])].slice(0,10); p.status = pb.draft? p.status : "scheduled"; touch();
+    res.innerHTML = `${pb.draft?"Draft saved":"Scheduled"} in Metricool.${url?` <a href="${esc(url)}" target="_blank" rel="noopener">Open in planner</a>`:""}`; toast(pb.draft?"Draft saved in Metricool":"Scheduled on YouTube"); S.pubConfirm=false; setTimeout(()=>{ if(S.view==="publish") vPublish(); }, 2500);
+  }catch(e){ res.textContent = "Not scheduled: "+errText(e)+(e?.code==="server_unavailable"||e?.code==="upstream_error"?" It may still have gone through, so check the Metricool planner before trying again.":""); }
+}
+async function bestTimes(){
+  const out=$("#pb-slots"); if(!S.brand?.id){ out.innerHTML=`<p class="muted">Metricool isn't connected yet.</p>`; return; }
+  const now=new Date(); const pad=n=>String(n).padStart(2,"0"); const iso=d=>{ const t=new Date(d.toLocaleString("en-US",{timeZone:TZ})); return `${t.getFullYear()}-${pad(t.getMonth()+1)}-${pad(t.getDate())}T${pad(t.getHours())}:00:00${TZ_OFF}`; };
+  try{ const r=await mcp(METRICOOL,"getBestTimeToPostByNetwork",{brandId:String(S.brand.id), fromDate:iso(now), toDate:iso(new Date(now.getTime()+6*86400e3)), timezone:TZ, socialNetwork:"youtube"}); const pl=parsePayload(r);
+    const rows=[]; deepWalk(pl,x=>{ if(x&&typeof x==="object"&&!Array.isArray(x)&&typeof x.value==="number") rows.push(x); });
+    if(!rows.length){ out.innerHTML=`<p class="muted" style="font-size:13px">Metricool has no timing data yet. A new channel needs some history first. Evenings (18:00–21:00 Tashkent) are a reasonable start for English-speaking audiences in Europe; US audiences are awake later.</p>`; return; }
+    rows.sort((a,b)=>b.value-a.value); const top=rows.slice(0,5);
+    out.innerHTML = top.map((x,i)=>{ const label = Object.entries(x).filter(([k])=>k!=="value").map(([k,v])=>`${k}: ${typeof v==="object"?JSON.stringify(v):v}`).join(" · "); return `<div class="item"><span class="mono muted">#${i+1}</span><div class="grow">${esc(label)}</div><span class="mono">${x.value}</span></div>`; }).join("") + `<p class="muted" style="font-size:12.5px">Higher is better. Set the time above to match.</p>`;
+  }catch(e){ out.innerHTML=`<div class="note warn">${esc(errText(e))}</div>`; }
+}
+
+/* ---------- boot ---------- */
+render();
+initStore();
+})();
+</script>
+
+</body>
+</html>
