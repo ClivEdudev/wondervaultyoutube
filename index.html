@@ -309,6 +309,7 @@ input[type=checkbox]{accent-color:var(--brass);width:16px;height:16px}
 <input type="file" id="filepick" accept="image/*,video/*,audio/*" multiple hidden>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Sortable/1.15.2/Sortable.min.js"></script>
+<script src="cid-connect.js"></script>
 <script>
 (() => {
 "use strict";
@@ -426,12 +427,43 @@ async function initStore(){
   try{ S.projects = JSON.parse(localStorage.getItem(LS_KEY)||"[]"); }catch{ S.projects=[]; }
   setSave("","Saved on this device");
   render();
+  cidStart();
+}
+/* c-ID: the one Clive sign-in. Projects save to your c-ID and come back on any device. */
+let cidTimer = null;
+const GONE_KEY = "vaultstudio.deleted.v1";
+function goneIds(){ try{ return JSON.parse(localStorage.getItem(GONE_KEY)||"[]"); }catch{ return []; } }
+function cidGone(id){ const g = goneIds(); if(g.indexOf(id) < 0){ g.push(id); try{ localStorage.setItem(GONE_KEY, JSON.stringify(g.slice(-500))); }catch{} } cidPush(); }
+async function cidStart(){
+  if(!window.CID) return;
+  const u = await CID.init({ app: "vault", name: "Vault Studio" });
+  CID.bar({ position: "right:14px;bottom:14px" });
+  if(!u) return;
+  try{
+    const x = await CID.load(), remote = (x && x.data && x.data.projects) || [];
+    const gone = new Set(goneIds().concat((x && x.data && x.data.deleted) || []));
+    try{ localStorage.setItem(GONE_KEY, JSON.stringify([...gone].slice(-500))); }catch{}
+    let changed = false;
+    const before = S.projects.length; S.projects = S.projects.filter(p => !gone.has(p.id)); if(S.projects.length !== before) changed = true;
+    remote.filter(r => !gone.has(r.id)).forEach(r => { const l = S.projects.find(p => p.id === r.id); if(!l){ S.projects.push(r); changed = true; } else if((r.updatedAt||0) > (l.updatedAt||0)){ Object.assign(l, r); changed = true; } });
+    if(changed){ try{ localStorage.setItem(LS_KEY, JSON.stringify(S.projects)); }catch{} render(); }
+    if(CID.fresh) toast("Signed in with c-ID " + CID.number());
+    cidPush(true);
+  }catch(e){ setSave("err","c-ID sync failed"); }
+}
+function cidPush(now){
+  if(!window.CID || !CID.user) return;
+  clearTimeout(cidTimer);
+  cidTimer = setTimeout(() => {
+    CID.save({ projects: S.projects, deleted: goneIds() }).then(() => setSave("","Saved to your c-ID"))
+      .catch(e => setSave("err", e && e.error === "too large" ? "Saved on this device (too big for c-ID)" : "Saved on this device, c-ID offline"));
+  }, now ? 0 : 2500);
 }
 function migrateLocal(){ let loc=[]; try{ loc = JSON.parse(localStorage.getItem(LS_KEY)||"[]"); }catch{} const missing = loc.filter(l=>!S.projects.find(p=>p.id===l.id)); if(missing.length){ missing.forEach(p=>{S.projects.push(p); dirty.add(p.id);}); scheduleSave(); } }
 function touch(){ const p=P(); if(!p) return; p.updatedAt=Date.now(); dirty.add(p.id); scheduleSave(); }
 function scheduleSave(){ clearTimeout(saveTimer); setSave("busy","Saving…"); saveTimer = setTimeout(flush, 900); }
 async function flush(){
-  if(S.mode==="local"){ try{ localStorage.setItem(LS_KEY, JSON.stringify(S.projects)); setSave("","Saved on this device"); }catch{ setSave("err","Not saved"); } dirty.clear(); return; }
+  if(S.mode==="local"){ try{ localStorage.setItem(LS_KEY, JSON.stringify(S.projects)); setSave("","Saved on this device"); }catch{ setSave("err","Not saved"); } dirty.clear(); cidPush(); return; }
   if(saving){ scheduleSave(); return; }
   saving = true;
   try{
@@ -442,7 +474,7 @@ async function flush(){
   if(dirty.size) scheduleSave();
 }
 async function deleteProject(id){
-  S.projects = S.projects.filter(p=>p.id!==id); dirty.delete(id);
+  S.projects = S.projects.filter(p=>p.id!==id); dirty.delete(id); cidGone(id);
   if(S.openId===id) S.openId=null;
   if(S.mode==="cloud"){ try{ await col.doc(id).delete(); }catch(e){ toast("Delete failed: "+(e?.message||"unknown"), true); } }
   else flush();
